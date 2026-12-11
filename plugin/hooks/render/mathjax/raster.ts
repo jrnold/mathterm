@@ -59,8 +59,9 @@ export function rasterize(drawing: Drawing, pxPerEm: number, rgb: readonly [numb
   const bounds = boundsOf(filled.flat(2), box)
   const [ox, oy] = [Math.floor(bounds.left) - 1, Math.floor(bounds.top) - 1]
   const canvas: Canvas = { ox, oy, width: Math.ceil(bounds.right) - ox + 1, height: Math.ceil(bounds.bottom) - oy + 1 }
-  const colors = drawing.shapes.map(shape => shape.color ?? rgb)
-  const { rgba, ink } = paint(coverage(filled, colors, canvas), canvas)
+  // Colours are mixed only where a shape has its own: most formulas are one ink.
+  const colors = drawing.shapes.some(shape => shape.color) ? drawing.shapes.map(shape => shape.color ?? rgb) : undefined
+  const { rgba, ink } = paint(coverage(filled, colors, canvas), canvas, rgb)
   return { width: canvas.width, height: canvas.height, rgba, origin: { x: -ox, y: -oy }, baseline: -viewBox.top * k - oy, ink }
 }
 
@@ -83,22 +84,23 @@ function polygonsOf({ viewBox, shapes }: Drawing, k: number, box: Box): Point[][
   })
 }
 
-/** Each pixel's coverage, 0 to 1, and its colour premultiplied by it, three channels a pixel. */
-type Covered = { alpha: Float32Array; color: Float32Array }
+/** Each pixel's coverage, 0 to 1, and, where shapes differ in colour, its colour premultiplied by it, three channels a pixel. */
+type Covered = { alpha: Float32Array; color?: Float32Array }
 
 // How much of each pixel the shapes cover, 0 to 1: each shape's signed area
 // accumulated by its edges, swept along each row into coverage, and laid
-// over what the shapes before it covered, in its colour (`colors`, by shape).
-function coverage(shapes: Point[][][], colors: (readonly [number, number, number])[], { ox, oy, width, height }: Canvas): Covered {
+// over what the shapes before it covered, in its colour (`colors`, by shape,
+// when they are not all the ink).
+function coverage(shapes: Point[][][], colors: (readonly [number, number, number])[] | undefined, { ox, oy, width, height }: Canvas): Covered {
   // A spare cell at each row's end for an edge's remainder; each shape's
   // area is cleared as it is swept, ready for the next.
   const stride = width + 2
   const area = new Float32Array(stride * height)
   const alpha = new Float32Array(width * height)
-  const color = new Float32Array(width * height * 3)
+  const color = colors && new Float32Array(width * height * 3)
   shapes.forEach((polygons, s) => {
     if (!polygons.length) return
-    const rgb = colors[s]!
+    const rgb = colors?.[s]
     for (const polygon of polygons) {
       polygon.forEach((p, j) => {
         const q = polygon[(j + 1) % polygon.length]!
@@ -116,15 +118,15 @@ function coverage(shapes: Point[][][], colors: (readonly [number, number, number
         // Over what is there: its coverage, and its colour, `cover` of the way to this shape's.
         const at = row * width + x
         alpha[at]! += cover * (1 - alpha[at]!)
-        for (let c = 0; c < 3; c++) color[at * 3 + c] = cover * rgb[c]! + (1 - cover) * color[at * 3 + c]!
+        if (color && rgb) for (let c = 0; c < 3; c++) color[at * 3 + c] = cover * rgb[c]! + (1 - cover) * color[at * 3 + c]!
       }
     }
   })
-  return { alpha, color }
+  return { alpha, ...(color && { color }) }
 }
 
-// Coverage as RGBA pixels in their colours, and the box of those inked enough to count (INK).
-function paint({ alpha, color }: Covered, { width, height }: Canvas) {
+// Coverage as RGBA pixels, in `rgb` or their own colours, and the box of those inked enough to count (INK).
+function paint({ alpha, color }: Covered, { width, height }: Canvas, rgb: readonly [number, number, number]) {
   const rgba = new Uint8Array(width * height * 4)
   let ink: Box | undefined
   for (let row = 0; row < height; row++) {
@@ -132,9 +134,11 @@ function paint({ alpha, color }: Covered, { width, height }: Canvas) {
       const at = row * width + x
       const a = Math.round(alpha[at]! * 255)
       if (!a) continue
-      // The colour, no longer premultiplied: divided by the coverage it was laid with.
-      const [r, g, b] = [0, 1, 2].map(c => Math.round(Math.min(255, color[at * 3 + c]! / alpha[at]!)))
-      rgba.set([r!, g!, b!, a], at * 4)
+      if (color) {
+        // The colour, no longer premultiplied: divided by the coverage it was laid with.
+        const unmix = (c: number) => Math.round(Math.min(255, color[at * 3 + c]! / alpha[at]!))
+        rgba.set([unmix(0), unmix(1), unmix(2), a], at * 4)
+      } else rgba.set([rgb[0], rgb[1], rgb[2], a], at * 4)
       if (a < INK) continue
       ink = ink
         ? { top: ink.top, bottom: row + 1, left: Math.min(ink.left, x), right: Math.max(ink.right, x + 1) }
