@@ -20,8 +20,11 @@ export type Box = { left: number; top: number; right: number; bottom: number }
 /** A closed outline: a start point and line or curve segments, each by its control points and end. */
 export type Outline = { start: Point; segments: Point[][] }
 
-/** Outlines filled as one, by the non-zero rule, and the box they are clipped to. */
-export type Shape = { outlines: Outline[]; clip?: Box }
+/**
+ * Outlines filled as one, by the non-zero rule, the box they are clipped to,
+ * and their own colour (a \\color'd term); without one, the formula's ink.
+ */
+export type Shape = { outlines: Outline[]; clip?: Box; color?: readonly [number, number, number] }
 
 /** Shapes in a viewBox whose units are thousandths of an em, painted in order. */
 export type Drawing = { viewBox: Box; shapes: Shape[] }
@@ -45,7 +48,7 @@ const FLATNESS = 0.1
 /** The least alpha that counts as ink when measuring: a faint fringe does not move a formula. */
 const INK = 8
 
-/** `drawing` filled at `pxPerEm` pixels to the em, in colour `rgb`. */
+/** `drawing` filled at `pxPerEm` pixels to the em, in colour `rgb` but where a shape has its own. */
 export function rasterize(drawing: Drawing, pxPerEm: number, rgb: readonly [number, number, number]): Raster {
   const k = pxPerEm / 1000
   const { viewBox } = drawing
@@ -56,7 +59,8 @@ export function rasterize(drawing: Drawing, pxPerEm: number, rgb: readonly [numb
   const bounds = boundsOf(filled.flat(2), box)
   const [ox, oy] = [Math.floor(bounds.left) - 1, Math.floor(bounds.top) - 1]
   const canvas: Canvas = { ox, oy, width: Math.ceil(bounds.right) - ox + 1, height: Math.ceil(bounds.bottom) - oy + 1 }
-  const { rgba, ink } = paint(coverage(filled, canvas), canvas, rgb)
+  const colors = drawing.shapes.map(shape => shape.color ?? rgb)
+  const { rgba, ink } = paint(coverage(filled, colors, canvas), canvas)
   return { width: canvas.width, height: canvas.height, rgba, origin: { x: -ox, y: -oy }, baseline: -viewBox.top * k - oy, ink }
 }
 
@@ -79,17 +83,22 @@ function polygonsOf({ viewBox, shapes }: Drawing, k: number, box: Box): Point[][
   })
 }
 
+/** Each pixel's coverage, 0 to 1, and its colour premultiplied by it, three channels a pixel. */
+type Covered = { alpha: Float32Array; color: Float32Array }
+
 // How much of each pixel the shapes cover, 0 to 1: each shape's signed area
 // accumulated by its edges, swept along each row into coverage, and laid
-// over what the shapes before it covered.
-function coverage(shapes: Point[][][], { ox, oy, width, height }: Canvas): Float32Array {
+// over what the shapes before it covered, in its colour (`colors`, by shape).
+function coverage(shapes: Point[][][], colors: (readonly [number, number, number])[], { ox, oy, width, height }: Canvas): Covered {
   // A spare cell at each row's end for an edge's remainder; each shape's
   // area is cleared as it is swept, ready for the next.
   const stride = width + 2
   const area = new Float32Array(stride * height)
   const alpha = new Float32Array(width * height)
-  for (const polygons of shapes) {
-    if (!polygons.length) continue
+  const color = new Float32Array(width * height * 3)
+  shapes.forEach((polygons, s) => {
+    if (!polygons.length) return
+    const rgb = colors[s]!
     for (const polygon of polygons) {
       polygon.forEach((p, j) => {
         const q = polygon[(j + 1) % polygon.length]!
@@ -103,22 +112,29 @@ function coverage(shapes: Point[][][], { ox, oy, width, height }: Canvas): Float
         sum += area[row * stride + x]!
         area[row * stride + x] = 0
         const cover = Math.min(1, Math.abs(sum))
-        if (cover && x < width) alpha[row * width + x]! += cover * (1 - alpha[row * width + x]!)
+        if (!cover || x >= width) continue
+        // Over what is there: its coverage, and its colour, `cover` of the way to this shape's.
+        const at = row * width + x
+        alpha[at]! += cover * (1 - alpha[at]!)
+        for (let c = 0; c < 3; c++) color[at * 3 + c] = cover * rgb[c]! + (1 - cover) * color[at * 3 + c]!
       }
     }
-  }
-  return alpha
+  })
+  return { alpha, color }
 }
 
-// Coverage as RGBA pixels in `rgb`, and the box of those inked enough to count (INK).
-function paint(alpha: Float32Array, { width, height }: Canvas, rgb: readonly [number, number, number]) {
+// Coverage as RGBA pixels in their colours, and the box of those inked enough to count (INK).
+function paint({ alpha, color }: Covered, { width, height }: Canvas) {
   const rgba = new Uint8Array(width * height * 4)
   let ink: Box | undefined
   for (let row = 0; row < height; row++) {
     for (let x = 0; x < width; x++) {
-      const a = Math.round(alpha[row * width + x]! * 255)
+      const at = row * width + x
+      const a = Math.round(alpha[at]! * 255)
       if (!a) continue
-      rgba.set([rgb[0], rgb[1], rgb[2], a], (row * width + x) * 4)
+      // The colour, no longer premultiplied: divided by the coverage it was laid with.
+      const [r, g, b] = [0, 1, 2].map(c => Math.round(Math.min(255, color[at * 3 + c]! / alpha[at]!)))
+      rgba.set([r!, g!, b!, a], at * 4)
       if (a < INK) continue
       ink = ink
         ? { top: ink.top, bottom: row + 1, left: Math.min(ink.left, x), right: Math.max(ink.right, x + 1) }

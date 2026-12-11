@@ -11,11 +11,14 @@
 // - MathJax's stylesheet, which draws a table's rules and frame, solid or
 //   dashed: STYLESHEET below, held to MathJax's own by drawing.test.ts.
 //
-// A formula has one colour, so a \colorbox's background is left out. An
+// A term's own colour (\color, \textcolor: MathJax's `fill` on a group) is
+// kept on its shapes; the rest are drawn in the formula's ink. A
+// \colorbox's background is left out, as it would hide the text. An
 // element or transform not above (a <text> for a character MathJax's fonts
 // lack, say) fails the drawing, so the formula shows its source rather than
 // a wrong picture.
 
+import { parseColor, type Rgb } from '../color'
 import type { RenderFailure } from '../result'
 import type { Box, Drawing, Outline, Point, Shape } from './raster'
 import type { SvgNode } from './vendor/mathjax-entry'
@@ -56,7 +59,7 @@ export const STYLESHEET = {
 type Matrix = readonly [number, number, number, number, number, number]
 type Dash = { dashes: readonly number[] }
 /** What an element inherits from its parents. */
-type Context = { matrix: Matrix; clip: Box | undefined; fill: boolean; stroke: boolean; strokeWidth: number }
+type Context = { matrix: Matrix; clip: Box | undefined; fill: boolean; stroke: boolean; strokeWidth: number; color?: Rgb }
 
 class Unsupported extends Error {}
 
@@ -90,7 +93,7 @@ function walk(at: At, outer: Context, shapes: Shape[]) {
     return
   }
   const outlines = outlinesFor(at, here)
-  if (outlines.length) shapes.push({ outlines: outlines.map(o => mapped(here.matrix, o)), clip: here.clip })
+  if (outlines.length) shapes.push({ outlines: outlines.map(o => mapped(here.matrix, o)), clip: here.clip, ...(here.color && { color: here.color }) })
 }
 
 // What a nested <svg>'s children are drawn in: placed at its x, y, and
@@ -145,12 +148,15 @@ function paint(at: At, outer: Context): Context {
   if (STYLESHEET.rules.applies(at)) Object.assign(declared, { fill: 'none', 'stroke-width': String(STYLESHEET.rules.strokeWidth) })
   for (const [key, value] of declarations(node.attrs.style)) declared[key] = value
   const width = declared['stroke-width']
+  // A colour of its own, filled or stroked; `currentColor` and `none` keep the parent's.
+  const color = parseColor(declared.fill) ?? parseColor(declared.stroke) ?? outer.color
   return {
     matrix: multiply(outer.matrix, transform(node.attrs.transform ?? '')),
     clip: outer.clip,
     fill: declared.fill === undefined ? outer.fill : declared.fill !== 'none',
     stroke: declared.stroke === undefined ? outer.stroke : declared.stroke !== 'none',
     strokeWidth: width === undefined ? outer.strokeWidth : parseLength(width),
+    ...(color && { color }),
   }
 }
 

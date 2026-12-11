@@ -8,6 +8,7 @@ import { toBase64 } from '../base64'
 import { encodePng } from '../png'
 import type { BlockRenderer, InlineRenderer, Side } from '../renderer'
 import { isFailure, TOO_WIDE, tooLarge, type Rendered, type RenderFailure } from '../result'
+import { withHtmlColors } from '../color'
 import { accented } from './accents'
 import { drawingOf } from './drawing'
 import { rasterize, type Box, type Drawing, type Raster } from './raster'
@@ -74,7 +75,7 @@ export class MathCache {
   /** The TeX that knows `macros`. */
   tex(macros: string): Tex {
     if (this.current?.macros !== macros) {
-      this.current = { macros, tex: createTex(accented(macros)) }
+      this.current = { macros, tex: createTex(accented(withHtmlColors(macros))) }
       this.drawings.clear()
       this.results.clear()
     }
@@ -126,7 +127,7 @@ export function createMathBackend(cache: MathCache, style: MathStyle): MathBacke
     const key = `${display ? 'display' : 'inline'} ${source}`
     const known = cache.drawings.get(key)
     if (known) return known
-    const svg = tex.convert(accented(source), display)
+    const svg = tex.convert(accented(withHtmlColors(source)), display)
     const drawing = 'error' in svg ? svg : drawingOf(svg)
     cache.drawings.set(key, drawing)
     return drawing

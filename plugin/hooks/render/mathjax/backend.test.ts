@@ -135,4 +135,18 @@ describe('MathJax backend', () => {
     expect(await backend({}, cache).block('e^{i\\pi}', 80)).toBe(first)
     expect(await backend({ color: 'ffffff' }, cache).block('e^{i\\pi}', 120)).not.toBe(first)
   })
+
+  test('a coloured term is drawn in its colour, the rest in the ink', async () => {
+    const colours = async (tex: string) => {
+      const { bytes } = pixels(await backend().block(tex, 120))
+      const seen = new Set<string>()
+      for (let i = 0; i < bytes.length; i += 4) if (bytes[i + 3] === 255) seen.add([...bytes.subarray(i, i + 3)].join(','))
+      return seen
+    }
+    const seen = await colours('a + \\textcolor{#0072B2}{b}')
+    expect(seen.has('179,189,90')).toBe(true)
+    expect(seen.has('0,114,178')).toBe(true)
+    // The HTML model, as the color-equations skill writes it.
+    expect((await colours('\\definecolor{ct-red}{HTML}{C24E00}\\textcolor{ct-red}{x}')).has('194,78,0')).toBe(true)
+  })
 })

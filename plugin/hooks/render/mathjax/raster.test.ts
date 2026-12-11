@@ -64,4 +64,20 @@ describe('rasterize', () => {
     expect(r.width).toBeLessThan(40)
     expect(inkSize(r)).toEqual([5, 5])
   })
+
+  test("a shape with its own colour is filled in it, over the formula's ink", () => {
+    const r = rasterize({ viewBox: box(0, 0, 2000, 1000), shapes: [{ outlines: [rect(0, 0, 1000, 1000)] }, { outlines: [rect(1000, 0, 2000, 1000)], color: [0, 0, 255] }] }, 10, [255, 0, 0])
+    const rgbAt = (dx: number) => [...r.rgba.subarray(((r.ink!.top + 5) * r.width + r.ink!.left + dx) * 4, ((r.ink!.top + 5) * r.width + r.ink!.left + dx) * 4 + 4)]
+    expect(rgbAt(5)).toEqual([255, 0, 0, 255])
+    expect(rgbAt(15)).toEqual([0, 0, 255, 255])
+  })
+
+  test('a pixel half covered by a later colour is the mix of the two, still opaque', () => {
+    const r = rasterize({ viewBox: box(0, 0, 1000, 1000), shapes: [{ outlines: [rect(0, 0, 1000, 1000)] }, { outlines: [rect(0, 0, 550, 1000)], color: [0, 0, 255] }] }, 10, [255, 0, 0])
+    const at = ((r.ink!.top + 5) * r.width + r.ink!.left + 5) * 4
+    const [red, , blue, alpha] = r.rgba.subarray(at, at + 4)
+    expect(alpha).toBe(255)
+    expect(Math.abs(red! - 128)).toBeLessThanOrEqual(1)
+    expect(Math.abs(blue! - 128)).toBeLessThanOrEqual(1)
+  })
 })
