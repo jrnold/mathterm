@@ -1,5 +1,6 @@
 // PNG, as far as texel needs it: written from RGBA pixels (what an Image is
-// sent as, compressed), read back for tests, and sized from its header.
+// sent as, compressed), read back for tests, read whole from another
+// program (dvipng's palette PNGs), and sized from its header.
 
 import { unzlib, zlib } from './vendor/fflate-entry.js'
 
@@ -61,4 +62,93 @@ export function pngSize(base64: string) {
   const u32 = (at: number) =>
     ((head.charCodeAt(at) << 24) | (head.charCodeAt(at + 1) << 16) | (head.charCodeAt(at + 2) << 8) | head.charCodeAt(at + 3)) >>> 0
   return { width: u32(16), height: u32(20) }
+}
+
+// One filtered row of `bytesPerRow` bytes undone in place, against the row above (`prior`).
+function unfilter(type: number, row: Uint8Array, prior: Uint8Array | undefined, bpp: number) {
+  for (let i = 0; i < row.length; i++) {
+    const left = i >= bpp ? row[i - bpp]! : 0
+    const up = prior ? prior[i]! : 0
+    const upLeft = prior && i >= bpp ? prior[i - bpp]! : 0
+    let add = 0
+    if (type === 1) add = left
+    else if (type === 2) add = up
+    else if (type === 3) add = (left + up) >> 1
+    else if (type === 4) {
+      const p = left + up - upLeft
+      const [pa, pb, pc] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - upLeft)]
+      add = pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft
+    } else if (type !== 0) throw new Error(`PNG filter ${type} is not one PNG has`)
+    row[i] = (row[i]! + add) & 0xff
+  }
+}
+
+/**
+ * The RGBA pixels of any non-interlaced PNG of 8 bits a channel or fewer:
+ * grey, RGB, palette (with tRNS transparency), grey with alpha, RGBA. What
+ * dvipng writes, which is a palette; texel's own PNGs read with decodePng.
+ */
+export function readPng(png: Uint8Array): { rgba: Uint8Array; width: number; height: number } {
+  if (!SIGNATURE.every((b, i) => png[i] === b)) throw new Error('not a PNG')
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
+  let width = 0
+  let height = 0
+  let depth = 8
+  let colorType = 6
+  let palette = new Uint8Array()
+  let alphas = new Uint8Array()
+  const idat: Uint8Array[] = []
+  for (let at = 8; at + 8 <= png.length; ) {
+    const length = view.getUint32(at)
+    const type = String.fromCharCode(...png.subarray(at + 4, at + 8))
+    const data = png.subarray(at + 8, at + 8 + length)
+    if (type === 'IHDR') {
+      width = view.getUint32(at + 8)
+      height = view.getUint32(at + 12)
+      depth = data[8]!
+      colorType = data[9]!
+      if (data[12]) throw new Error('interlaced PNGs are not read')
+      if (depth > 8) throw new Error('16-bit PNGs are not read')
+    } else if (type === 'PLTE') palette = data
+    else if (type === 'tRNS') alphas = data
+    else if (type === 'IDAT') idat.push(data)
+    else if (type === 'IEND') break
+    at += 12 + length
+  }
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType as 0 | 2 | 3 | 4 | 6]
+  if (!channels) throw new Error(`PNG colour type ${colorType} is not one PNG has`)
+  const joined = new Uint8Array(idat.reduce((n, d) => n + d.length, 0))
+  idat.reduce((at, d) => (joined.set(d, at), at + d.length), 0)
+  const raw = unzlib(joined)
+  const bytesPerRow = Math.ceil((width * channels * depth) / 8)
+  const bpp = Math.max(1, (channels * depth) >> 3)
+  const rgba = new Uint8Array(width * height * 4)
+  let prior: Uint8Array | undefined
+  for (let y = 0; y < height; y++) {
+    const start = y * (bytesPerRow + 1)
+    const row = raw.slice(start + 1, start + 1 + bytesPerRow)
+    unfilter(raw[start]!, row, prior, bpp)
+    prior = row
+    // Sample `k` of the row, of `depth` bits, as it is stored.
+    const sample = (k: number) => {
+      if (depth === 8) return row[k]!
+      const bit = k * depth
+      return (row[bit >> 3]! >> (8 - depth - (bit & 7))) & ((1 << depth) - 1)
+    }
+    // A grey or colour sample scaled up to 8 bits.
+    const full = (v: number) => (depth === 8 ? v : Math.round((v * 255) / ((1 << depth) - 1)))
+    for (let x = 0; x < width; x++) {
+      const out = (y * width + x) * 4
+      if (colorType === 3) {
+        const i = sample(x)
+        rgba.set([palette[i * 3] ?? 0, palette[i * 3 + 1] ?? 0, palette[i * 3 + 2] ?? 0, alphas[i] ?? 255], out)
+      } else if (colorType === 0 || colorType === 4) {
+        const g = full(sample(x * channels))
+        rgba.set([g, g, g, colorType === 4 ? sample(x * channels + 1) : 255], out)
+      } else {
+        rgba.set([sample(x * channels), sample(x * channels + 1), sample(x * channels + 2), colorType === 6 ? sample(x * channels + 3) : 255], out)
+      }
+    }
+  }
+  return { rgba, width, height }
 }
