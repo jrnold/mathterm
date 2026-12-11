@@ -9,6 +9,8 @@
 import type { PluginOptions } from 'claude-code'
 
 import { DEFAULT_FIT, type FitOptions } from './layout/fit'
+import { macroFileNames } from './macros'
+import { TEX_PACKAGES } from './render/tex/document'
 import { FONTS, type FontName, type TerminalFont } from './geometry'
 
 export type Settings = {
@@ -30,6 +32,14 @@ export type Settings = {
   typstScale: number
   /** Whether the system prompt tells Claude this terminal typesets math. */
   promptNote: boolean
+  /** Whether display math MathJax cannot set goes to the LaTeX installed. */
+  texFallback: boolean
+  /** The packages LaTeX loads for it, those installed. */
+  texPackages: string[]
+  /** Whether math is written in Unicode (utftex) where it cannot be a picture. */
+  unicode: boolean
+  /** The project's macro files, looked for in the working folder and at the project's root. */
+  projectMacros: string[]
 }
 
 /** What `terminalFont` names when the person gives the proportions themselves. */
@@ -74,6 +84,14 @@ function font(options: PluginOptions): TerminalFont {
   }
 }
 
+// LaTeX package names, comma- or space-separated; unset, texel's own list.
+// A name is letters, digits and dashes, so none can carry more than a package.
+function packages(options: PluginOptions): string[] {
+  const value = text(options, 'texPackages')
+  if (value === undefined) return TEX_PACKAGES
+  return value.split(/[,\s]+/).filter(name => /^[a-zA-Z][\w-]*$/.test(name))
+}
+
 export function readSettings(options: PluginOptions): Settings {
   return {
     mathColor: color(options, 'mathColor'),
@@ -91,5 +109,9 @@ export function readSettings(options: PluginOptions): Settings {
     typstMaxWidth: Math.round(number(options, 'typstMaxWidth', 120, 20, 255)),
     typstScale: number(options, 'typstScale', 1, 0.5, 3),
     promptNote: flag(options, 'promptNote'),
+    texFallback: flag(options, 'texFallback'),
+    texPackages: packages(options),
+    unicode: flag(options, 'unicode'),
+    projectMacros: macroFileNames(options.projectMacros === undefined ? undefined : String(options.projectMacros)),
   }
 }

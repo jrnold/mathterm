@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { DEFAULT_FIT } from './layout/fit'
 import { FONTS } from './geometry'
+import { DEFAULT_FIT } from './layout/fit'
+import { DEFAULT_MACRO_FILES } from './macros'
+import { TEX_PACKAGES } from './render/tex/document'
 import { readSettings } from './settings'
 
 describe('readSettings', () => {
@@ -17,7 +19,21 @@ describe('readSettings', () => {
       typstMaxWidth: 120,
       typstScale: 1,
       promptNote: true,
+      texFallback: true,
+      texPackages: TEX_PACKAGES,
+      unicode: true,
+      projectMacros: DEFAULT_MACRO_FILES,
     })
+  })
+
+  test('the LaTeX fallback, Unicode math and project macros can each be set or turned off', () => {
+    expect(readSettings({ texFallback: false, unicode: 'off', projectMacros: '' })).toMatchObject({ texFallback: false, unicode: false, projectMacros: [] })
+    expect(readSettings({ projectMacros: 'notation.tex, tex/defs.tex' }).projectMacros).toEqual(['notation.tex', 'tex/defs.tex'])
+  })
+
+  test('a package name is a name: anything that could carry more is dropped', () => {
+    expect(readSettings({ texPackages: 'amsmath, physics} \\input{x' }).texPackages).toEqual(['amsmath'])
+    expect(readSettings({ texPackages: 'tikz-cd stmaryrd' }).texPackages).toEqual(['tikz-cd', 'stmaryrd'])
   })
 
   test('colours take six hex digits, with or without #', () => {

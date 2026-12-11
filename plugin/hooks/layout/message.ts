@@ -7,6 +7,7 @@ import { MESSAGE_PICTURE_BYTES } from '../geometry'
 import type { Segment } from '../markdown/parse'
 import type { Renderers } from '../render/renderer'
 import { isFailure, verdict, type Picture, type Rendered } from '../render/result'
+import { fenced, type DrawnFailure } from '../render/unicode'
 import { layoutParagraph, type LaidLine, type ParagraphOptions } from './paragraph'
 
 /** A display block's own view (TexelBlockView), and the key it is kept under. */
@@ -46,7 +47,11 @@ async function layoutSegment(renderers: Renderers, segment: Segment, options: Pa
       if (view?.source) return { kind: 'source', source: segment.source, block }
       const drawn = await renderers.blocks[segment.renderer](segment.body, options.columns, view?.zoom ?? 1)
       if (!drawn) return { kind: 'source', source: segment.source, block }
-      if (isFailure(drawn)) return { kind: 'source', source: segment.source, note: verdict(drawn), block }
+      // A formula that failed shows its Unicode drawing, where it has one (unicode.ts), else its source.
+      if (isFailure(drawn)) {
+        const { drawing } = drawn as DrawnFailure
+        return { kind: 'source', source: drawing ? fenced(drawing) : segment.source, note: verdict(drawn), block }
+      }
       return { kind: 'picture', rendered: drawn, alt: segment.renderer === 'math' ? segment.body : 'typst block', block }
     }
   }

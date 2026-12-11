@@ -6,8 +6,9 @@
 
 import { atom, memberOf, read, update, type EngineInterface, type Register, type RenderInput } from 'claude-code'
 
-import { cacheDir, pruneCommand, themeFrom, typstFrom, whyNoPictures, type Machine, type TypstStatus } from './host'
-import { gridFor } from './geometry'
+import { cacheDir, EXTRA_PATH, pruneCommand, themeFrom, toolsCommand, toolsFrom, typstFrom, whyNoPictures, type Machine, type Tools, type TypstStatus } from './host'
+import { extractDefinitions, macroFiles } from './macros'
+import { gridFor, type Grid } from './geometry'
 import { GUTTER, PROMPT_BACKGROUND, TEXT, type Theme } from './look'
 import { needsRender, parse, type Segment } from './markdown/parse'
 import { noteText, PROMPT_SECTION } from './prompt'
@@ -16,6 +17,9 @@ import { Limiter } from './render/typst/limit'
 import { layoutMessage, type BlockView } from './layout/message'
 import { createMathBackend, MathCache } from './render/mathjax/backend'
 import type { BlockRenderer } from './render/renderer'
+import { createTexBackend, TexCache, withTex } from './render/tex/backend'
+import { unsafeDefinition } from './render/tex/safety'
+import { cachedUtf, unicodeMessage, withUnicode, type Utf } from './render/unicode'
 import type { TexelBlockView, TexelBlockViews } from '../types'
 import { createTypstBackend, TypstCache, typstBlocks, type Io } from './render/typst/backend'
 import { cliCompiler, type Run } from './render/typst/cli'
@@ -29,8 +33,12 @@ const LIB = 'hooks/render/typst'
 // Personal LaTeX macros (`\newcommand`s), led into every formula; the model never sees them.
 const MACROS = '.config/texel/macros.tex'
 
-/** What texel learns once per load: the machine, its typst, and texel.typ's fingerprint. */
-type Host = { machine: Machine; typst: TypstStatus; systemIsDark: boolean; libraryHash: string }
+/**
+ * What texel learns once per load: the machine, its typst, LaTeX and utftex,
+ * texel.typ's fingerprint, and the project's macro definitions with the files
+ * they came from.
+ */
+type Host = { machine: Machine; typst: TypstStatus; tools: Tools; systemIsDark: boolean; libraryHash: string; project: { definitions: string[]; files: string[] } }
 
 let host: Promise<Host> | undefined
 // `/texel source`: every message shown as its source, for reading or copying.
@@ -45,6 +53,9 @@ const UNSET: TexelBlockView = { zoom: 1, source: false }
 const ZOOM_RANGE = [0.25, 4] as const
 const mathCache = new MathCache()
 const typstCache = new TypstCache()
+const texCache = new TexCache()
+// utftex's drawings, kept for the load.
+let utf: Utf | undefined
 // Typst processes at once, across every draw: a reply full of blocks queues rather than floods.
 const typstSlots = new Limiter(4)
 
@@ -68,8 +79,16 @@ const output = (run: Promise<{ stdout: string }>) =>
     () => undefined,
   )
 
-async function learnHost($: EngineInterface): Promise<Host> {
-  const { home, os, typst, appearance, libraryHash, ...env } = await allOf({
+// The project's macro definitions: every file of `names` found in `folders`, nearest first.
+async function projectMacros($: EngineInterface, folders: string[], names: string[]) {
+  const found = await Promise.all(macroFiles(folders, names).map(async path => ({ path, text: await $.fs.read(path).catch(() => undefined) })))
+  const files = found.filter((file): file is { path: string; text: string } => typeof file.text === 'string')
+  // Farthest first, so the nearest file's definition is the last, and the one that holds.
+  return { definitions: [...files].reverse().flatMap(file => extractDefinitions(file.text!)), files: files.map(file => file.path) }
+}
+
+async function learnHost($: EngineInterface, settings: Settings): Promise<Host> {
+  const { home, os, typst, tools, appearance, libraryHash, ...env } = await allOf({
     home: $.env.get('HOME'),
     XDG_CACHE_HOME: $.env.get('XDG_CACHE_HOME'),
     TERM: $.env.get('TERM'),
@@ -78,6 +97,7 @@ async function learnHost($: EngineInterface): Promise<Host> {
     TMUX: $.env.get('TMUX'),
     os: output($.process.run(['uname', '-s'])),
     typst: output($.process.run(['typst', '--version'])),
+    tools: output($.process.run(toolsCommand(settings.texFallback ? settings.texPackages : []))),
     appearance: output($.process.run(['defaults', 'read', '-g', 'AppleInterfaceStyle'])),
     libraryHash: $.fs.read(`${$.plugin.root}/${LIB}/texel.typ`).then(hash),
   })
@@ -86,12 +106,41 @@ async function learnHost($: EngineInterface): Promise<Host> {
   // Before any draw: pruning alongside one could remove a picture it just found.
   await $.process.run(pruneCommand(cacheDir(machine)))
   // Off macOS there is no system appearance to ask; dark is the terminal norm.
-  return { machine, typst: typstFrom(typst), systemIsDark: machine.os !== 'Darwin' || appearance === 'Dark', libraryHash }
+  const found = toolsFrom(tools)
+  const project = await projectMacros($, found.folders, settings.projectMacros)
+  return { machine, typst: typstFrom(typst), tools: found, systemIsDark: machine.os !== 'Darwin' || appearance === 'Dark', libraryHash, project }
 }
 
-function hostOf($: EngineInterface) {
-  host ??= retried(learnHost($), () => (host = undefined))
+function hostOf($: EngineInterface, settings: Settings) {
+  host ??= retried(learnHost($, settings), () => (host = undefined))
   return host
+}
+
+// utftex, where it is installed and the person has not turned it off.
+function utfOf($: EngineInterface, known: Host, settings: Settings): Utf | undefined {
+  if (!settings.unicode || !known.tools.utftex) return undefined
+  utf ??= cachedUtf(tex =>
+    $.process.run(['/bin/sh', '-c', `PATH="$PATH:${EXTRA_PATH}"; exec utftex`], { stdin: tex, timeoutMs: 5_000 }),
+  )
+  return utf
+}
+
+// Display math MathJax cannot set, by the LaTeX installed, where there is one and the person wants it.
+function texRenderer($: EngineInterface, known: Host, first: BlockRenderer, grid: Grid, color: string, macros: string, settings: Settings): BlockRenderer {
+  const { tex } = known.tools
+  if (!settings.texFallback || !tex) return first
+  // Every definition, the person's then the project's, that may go to LaTeX.
+  const definitions = [...extractDefinitions(macros), ...known.project.definitions].filter(definition => !unsafeDefinition(definition))
+  const backend = createTexBackend({
+    run: (argv, stdin, env) =>
+      $.process.run(argv, { stdin, env, timeoutMs: 30_000 }).catch(() => ({ exitCode: 124, stdout: '', stderr: 'timed out' })),
+    readBase64: async path => (await $.fs.read(path, { as: 'bytes' })).base64,
+    cache: texCache,
+    cacheDir: cacheDir(known.machine),
+    grid,
+    document: { packages: settings.texPackages.filter(name => tex.packages.includes(name)), definitions, color },
+  })
+  return withTex(first, backend, () => $.ui.invalidate('ui.render'))
 }
 
 // Claude Code's theme, light or dark, as it is now: read on every draw, so
@@ -169,27 +218,54 @@ async function draw($: EngineInterface, e: RenderInput<'AssistantMessage' | 'Use
   const segments = parse(e.props.text)
   if (!needsRender(segments)) return undefined
   if (await read($, showingSource)) return undefined
-  const known = await hostOf($)
+  const known = await hostOf($, settings)
   if (whyNoPictures(settings.images, known.machine)) return undefined
 
   const current = await themeOf($, known)
   const grid = gridFor(settings.font)
-  const macros = await $.fs.read(`${known.machine.home}/${MACROS}`).catch(() => '')
-  const math = createMathBackend(mathCache, { grid, color: settings.mathColor ?? TEXT[current], inlineSize: settings.inlineSize, macros })
+  const personal = await $.fs.read(`${known.machine.home}/${MACROS}`).catch(() => '')
+  // The person's macros, then the project's: a project's notation holds in it.
+  const macros = [personal, ...known.project.definitions].join('\n')
+  const color = settings.mathColor ?? TEXT[current]
+  const math = createMathBackend(mathCache, { grid, color, inlineSize: settings.inlineSize, macros })
+  const tex = texRenderer($, known, math.block, grid, color, personal, settings)
+  const utfHere = utfOf($, known, settings)
+  const mathBlocks = utfHere ? withUnicode(tex, utfHere) : tex
   const typst = typstRenderer($, known, { grid, color: settings.typstColor ?? TEXT[current], scale: settings.typstScale }, settings)
   const columns = (e.viewport?.columns ?? 100) - GUTTER - (isPrompt ? 2 : 0)
   const views = segments.some(segment => segment.kind === 'block') ? await blockViews(segments, await read($, memberOf(blocks, e))) : undefined
-  const laid = await layoutMessage({ inline: math, blocks: { math: math.block, typst } }, segments, { grid, fit: settings.fit, columns }, views)
+  const laid = await layoutMessage({ inline: math, blocks: { math: mathBlocks, typst } }, segments, { grid, fit: settings.fit, columns }, views)
   return drawMessage($.ui.resolve(e), laid, isPrompt ? PROMPT_BACKGROUND[current] : undefined, blockControls($, e))
+}
+
+/**
+ * A reply as text, its math in Unicode, where texel draws no pictures here
+ * and utftex can: `e` with its text rewritten, or `e` as it was.
+ */
+async function asUnicode($: EngineInterface, e: RenderInput<'AssistantMessage', 'terminal'>, settings: Settings) {
+  if (!settings.unicode) return e
+  const segments = parse(e.props.text)
+  if (!needsRender(segments) || (await read($, showingSource))) return e
+  const known = await hostOf($, settings)
+  const here = utfOf($, known, settings)
+  if (!here || !whyNoPictures(settings.images, known.machine)) return e
+  const text = await unicodeMessage(segments, here)
+  return text === undefined ? e : { ...e, props: { ...e.props, text } }
 }
 
 // What `/texel` reports: what texel draws with here.
 function status(settings: Settings, known: Host, sources: boolean) {
-  const { typst } = known
+  const { typst, tools, project } = known
   const why = whyNoPictures(settings.images, known.machine)
+  const tex = !settings.texFallback ? 'off' : tools.tex ? `latex + dvipng, with ${settings.texPackages.filter(p => tools.tex!.packages.includes(p)).join(', ') || 'no packages'}` : 'off, latex and dvipng are not installed'
+  const unicode = !settings.unicode ? 'off' : tools.utftex ? `utftex, ${why ? 'for every formula here' : 'for formulas that fail'}` : 'off, utftex is not installed'
+  const macros = project.files.length ? `${project.definitions.length} definitions from ${project.files.join(', ')}` : `none found (${settings.projectMacros.join(', ') || 'no files set'})`
   return [
     why ? `not drawing here: ${why}` : 'drawing pictures in this terminal',
     '  LaTeX math: MathJax, built in',
+    `  display math MathJax cannot set: ${tex}`,
+    `  Unicode math: ${unicode}`,
+    `  project macros: ${macros}`,
     `  typst blocks: ${'version' in typst ? `typst ${typst.version}${settings.typstPackages ? '' : ', packages off'}` : `off, ${typst.unavailable}`}`,
     `  showing: ${sources ? 'sources; /texel source renders again' : 'rendered; /texel source shows sources'}`,
   ].join('\n')
@@ -200,7 +276,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (e.surface !== 'terminal') return next(e)
-    return (await draw($, e, settings, false)) ?? next(e)
+    return (await draw($, e, settings, false)) ?? next(await asUnicode($, e, settings))
   })
 
   // The person's own prompts, typed in the composer.
@@ -213,7 +289,7 @@ export const register: Register = (on, options) => {
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
     if (!settings.promptNote || !e.surfaces.includes('terminal')) return composed
-    const known = await hostOf($)
+    const known = await hostOf($, settings)
     if (whyNoPictures(settings.images, known.machine)) return composed
     const typst = 'version' in known.typst
     const note = noteText({ typst, packages: settings.typstPackages, theme: await themeOf($, known) })
@@ -224,7 +300,7 @@ export const register: Register = (on, options) => {
   // texel's label among the footer's mode labels, where it draws: which way
   // messages are shown, and a click to switch them.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface !== 'terminal' || whyNoPictures(settings.images, (await hostOf($)).machine)) return next(e)
+    if (e.surface !== 'terminal' || whyNoPictures(settings.images, (await hostOf($, settings)).machine)) return next(e)
     const sources = await read($, showingSource)
     return drawModes($.ui.resolve(e), await next(e), e.props.modes.length > 0, sources, () => void update($, showingSource, shown => !shown))
   })
@@ -236,11 +312,11 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'texel' }, async ($, e) => {
     if (e.args.trim().toLowerCase() === 'source') {
-      const why = whyNoPictures(settings.images, (await hostOf($)).machine)
+      const why = whyNoPictures(settings.images, (await hostOf($, settings)).machine)
       if (why) return { text: `nothing to switch: texel is not drawing here (${why}), so every message shows as Claude Code draws it` }
       const sources = await update($, showingSource, shown => !shown)
       return { text: sources ? 'showing sources; /texel source renders again' : 'rendering again' }
     }
-    return { text: status(settings, await hostOf($), await read($, showingSource)) }
+    return { text: status(settings, await hostOf($, settings), await read($, showingSource)) }
   })
 }

@@ -7,6 +7,12 @@ redraws Claude's replies, and your own prompts, with LaTeX math and typst
 blocks rendered as images, inline with the text around them. Inspired by
 [pi-math](https://github.com/Fadouse/pi-math).
 
+> **This fork** ([jrnold/texel](https://github.com/jrnold/texel)) adds four
+> things to [arki05/texel](https://github.com/arki05/texel): a LaTeX fallback
+> for display math MathJax can't set, Unicode math via `utftex` where
+> pictures can't go, per-term colour, and project macros. See
+> [Fork additions](#fork-additions).
+
 ![Claude explaining Maxwell's equations, the Gaussian integral, a matrix diagonalisation and Bayes' theorem, with the formulas, inline and on their own, and a commutative diagram typeset in the terminal](docs/screenshot.png)
 
 - **LaTeX, with nothing to install.** `\( … \)`, `\[ … \]`, `$ … $`,
@@ -34,6 +40,35 @@ blocks rendered as images, inline with the text around them. Inspired by
 - **Optional: typst 0.15 or newer** (tested with 0.15), for ```` ```typst ```` blocks
   (`brew install typst`). Without it, LaTeX still renders; a typst block shows
   its source and says what it needs.
+
+## Fork additions
+
+- **LaTeX fallback.** Display math that MathJax can't set (`physics`,
+  `siunitx`, `mathrsfs`, `esint`, ...) is typeset by your own LaTeX
+  (`latex` + `dvipng`, e.g. MacTeX or TeX Live) in the background, and drawn
+  when ready. A formula is refused before it reaches LaTeX if it uses a
+  command that reads or writes files, runs programs, loads packages or builds
+  command names (`\input`, `\write`, `\csname`, `\catcode`, `\def`, `^^`,
+  ...); LaTeX then runs with shell escape off and kpathsea's paranoid file
+  access, in texel's cache folder. Only packages `kpsewhich` finds are loaded.
+- **Unicode math.** With [utftex](https://github.com/bartp5/libtexprintf)
+  installed (`brew install utftex`), a terminal that can't show pictures gets
+  replies with their math written in Unicode: display math as a drawing,
+  inline math on its line. In terminals that do show pictures, a formula
+  that fails everywhere is shown as its Unicode drawing above the reason.
+  utftex is run as a program, not bundled, so the plugin stays MIT.
+- **Per-term colour.** `\color` and `\textcolor` colour their own terms;
+  the rest stays in the math colour. xcolor's `HTML` model works too
+  (`\definecolor{ct-blue}{HTML}{0072B2}`), as written by `colorterms.sty`.
+- **Project macros.** `\newcommand`, `\renewcommand`, `\providecommand`,
+  `\DeclareMathOperator`, `\def` and `\definecolor` definitions are read
+  from `_macros.tex`, `macros.tex`, `preamble.tex` or `.texel/macros.tex` in
+  the working folder and the git root (nearest wins), on top of
+  `~/.config/texel/macros.tex`. Only the definitions are taken, so a full
+  preamble or a Quarto file holding a `$$ \newcommand... $$` block works.
+
+`/texel` reports each: which LaTeX packages were found, whether utftex is in
+use, and which macro files were read.
 
 ## Install
 
@@ -84,19 +119,23 @@ All in `/config`, under texel.
 | `inlineShiftUp`, `inlineShiftDown` | 0.5 | How far (in rows) a formula may sit off the baseline to save a row. |
 | `terminalFont` | JetBrains Mono | Your terminal's font, so math matches its proportions: JetBrains Mono (Ghostty's default), Menlo / DejaVu Sans Mono (kitty's), SF Mono, Monaco, or Custom with `fontAspect`, `fontXHeight` and `fontBaseline`. |
 | `images` | auto | Draw pictures: `auto` (in kitty and Ghostty, not tmux), `always`, `never`. |
+| `texFallback` | on | Typeset display math MathJax can't set with the LaTeX installed. |
+| `texPackages` | amsmath, amssymb, mathtools, bm, xcolor, physics, siunitx, mathrsfs, esint | Packages the LaTeX fallback loads, those installed. |
+| `unicode` | on | Write math in Unicode with utftex where pictures can't be drawn, and for formulas that fail. |
+| `projectMacros` | `_macros.tex, macros.tex, preamble.tex, .texel/macros.tex` | The project's macro files, looked for in the working folder and the git root; empty for none. |
 
 ## Limitations
 
-- **One colour per formula.** `\color` and `\colorbox` are read, but a
-  formula is drawn in the math colour; a `\colorbox` shows its contents
-  without the box's background.
+- **No `\colorbox` backgrounds.** `\color` and `\textcolor` colour their
+  terms; a `\colorbox` shows its contents without the box's background.
 - **Rendered math cannot be copied.** Selecting it copies placeholder
   characters; `/texel source` shows the LaTeX.
 - **Characters MathJax's fonts lack.** In `\text{…}`, accented Latin letters
   (ä, é, ñ, š, …) are drawn; ß, æ, ø, å, ç, Greek, Cyrillic and CJK are not,
   and a formula using them shows its source and names the character.
 - **TeX packages:** base, AMS, newcommand, boldsymbol, braket, mathtools,
-  cancel, color and textmacros. An unknown command is an error, as in LaTeX.
+  cancel, color and textmacros in MathJax. Display math needing others goes
+  to the LaTeX fallback where LaTeX is installed; inline math does not.
 - **No equation numbers.** `\tag` and numbered environments show their
   source.
 - **Not through tmux**, which does not pass the pictures through.
@@ -130,7 +169,8 @@ split into prose, inline math, display math and typst blocks.
 
 texel draws what is already in your transcript. It sends nothing over the
 network, reads no credential, and passes nothing it reads to a program but
-a typst block's own markup to typst.
+a typst block's own markup to typst, and, in this fork, display math (with
+your and the project's macro definitions) to LaTeX and math to utftex.
 
 - **Reads:** the environment variables `HOME`, `XDG_CACHE_HOME`, `TERM`,
   `TERM_PROGRAM`, `KITTY_WINDOW_ID` and `TMUX` (where its cache lives, and
@@ -141,7 +181,12 @@ a typst block's own markup to typst.
   AppleInterfaceStyle` (macOS's light or dark appearance), `typst --version`
   (whether typst blocks can be drawn), `mkdir -p` on its cache folder, and a
   short `/bin/sh` script (`ls`, `tail`, `rm`) that keeps the newest 4,000
-  cached pictures there and removes the rest. For each typst block:
+  cached pictures there and removes the rest. This fork adds one more
+  `/bin/sh` script that checks for `latex`, `dvipng`, `utftex` and the
+  fallback's packages (`kpsewhich`), and prints the working folder and git
+  root, where it then reads the project's macro files. For a display formula
+  MathJax can't set: `latex` and `dvipng` in the cache folder. For Unicode
+  math: `utftex`, the formula on its stdin. For each typst block:
   `typst compile`, the block on its stdin and a PNG into the cache folder,
   then `mv` to put the finished file in place. These commands carry the
   cache folder's path and the block's settings as arguments, so they are

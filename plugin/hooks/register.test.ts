@@ -1,7 +1,7 @@
 import type { On, RenderElement } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
 
-import { decodePng } from './render/png'
+import { decodePng, encodePng } from './render/png'
 
 // The whole mod against a stubbed host: what it draws, what it asks typst,
 // what it tells the model. LaTeX goes through the real MathJax; typst is stubbed.
@@ -23,7 +23,19 @@ type Machine = { terminal?: string; tmux?: string; typst?: string }
 // Ghostty on a Mac with typst 0.15: a machine texel draws on, typst blocks included.
 const GHOSTTY: Machine = { terminal: 'ghostty', typst: 'typst 0.15.1 (test)' }
 
-type World = { macros?: string; png?: [number, number]; run?: Run; machine?: Machine; theme?: { value: string } }
+type World = {
+  macros?: string
+  png?: [number, number]
+  run?: Run
+  machine?: Machine
+  theme?: { value: string }
+  /** Files by path, read before any other answer: a project's macros, say. */
+  files?: Record<string, string>
+  /** A whole PNG, base64, for every picture read: what LaTeX's pictures are read as. */
+  picture?: string
+  /** The engine's own drawing shows the message's text, as texel handed it on. */
+  echo?: boolean
+}
 
 /**
  * The host beneath the plugin: a machine (by default one texel draws on), an
@@ -32,7 +44,7 @@ type World = { macros?: string; png?: [number, number]; run?: Run; machine?: Mac
  * which mounts a message and lets work started in the background finish
  * before the test looks.
  */
-function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme = { value: 'dark' } }: World = {}) {
+function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme = { value: 'dark' }, files = {}, picture, echo }: World = {}) {
   const compiles: string[][] = []
   const stdout = (argv: string[]) => {
     if (argv[0] === 'uname') return 'Darwin\n'
@@ -43,7 +55,7 @@ function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme =
   const env = { HOME: '/Users/test', TERM: 'xterm-256color', TERM_PROGRAM: machine.terminal, TMUX: machine.tmux }
   mock.env(on, Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)))
   const clock = mock.clock(on)
-  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
+  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: echo ? String((e.props as { text?: string }).text) : 'engine' }))
   on('config.list', () => ({ value: [{ key: 'theme', value: theme.value }] }) as never)
   on('process.run', async (_$, e) => {
     const { argv } = e as { argv: string[] }
@@ -55,9 +67,10 @@ function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme =
   on('fs.exists', () => ({ value: false }) as never)
   on('fs.read', (_$, e) => {
     const { path } = e as { path: string }
+    if (Object.hasOwn(files, path)) return { value: files[path] } as never
     if (path.endsWith('macros.tex')) return (macros === undefined ? { deny: 'no macros file' } : { value: macros }) as never
     if (path.endsWith('texel.typ')) return { value: '// texel' } as never
-    return { value: { base64: fakePng(...png) } } as never
+    return { value: { base64: picture ?? fakePng(...png) } } as never
   })
 
   async function show($: Engine, text: string, { prompt = false, columns = 100 } = {}) {
@@ -365,4 +378,86 @@ test('where texel does not draw, the footer is the engine\'s', { timeoutMs: 1500
   const footer = await modes($, ['focus'])
   expect(buttons(await footer.drawn())).toEqual([])
   expect((await footer.find({ type: 'Text' }))?.text).toBe('engine')
+})
+
+// A command's answer, exit 0.
+const ok = (stdout: string) => ({ exitCode: 0, stdout, stderr: '' })
+
+// A machine's tools, as toolsCommand reports them, and utftex drawing every formula as `drawing`.
+function tools(report: string, drawing = 'x²'): Run {
+  return argv => {
+    if (argv[3] === 'texel-tools') return ok(report)
+    if (argv[2]?.includes('exec utftex')) return ok(`${drawing}\n`)
+    return undefined
+  }
+}
+
+// An opaque picture `width` x `height`, as a whole PNG.
+function wholePng(width: number, height: number) {
+  const rgba = new Uint8Array(width * height * 4).fill(255)
+  return btoa(String.fromCharCode(...encodePng(rgba, width, height)))
+}
+
+const PLAIN_TERMINAL: Machine = { typst: GHOSTTY.typst }
+
+test('in a terminal without pictures, math is written in Unicode, when utftex is installed', { timeoutMs: 15000 }, async ($, on) => {
+  const { show } = world(on, { machine: PLAIN_TERMINAL, run: tools('utftex\npwd:/p\n'), echo: true })
+  expect((await (await show($, 'so $x^2$ here')).find({ type: 'Text' }))?.text).toBe('so x² here')
+})
+
+test('without utftex, or with unicode off, the message is the engine\'s as written', { timeoutMs: 15000 }, async ($, on) => {
+  const { show } = world(on, { machine: PLAIN_TERMINAL, run: tools('pwd:/p\n'), echo: true })
+  expect((await (await show($, 'so $x^2$ here')).find({ type: 'Text' }))?.text).toBe('so $x^2$ here')
+})
+
+test('with unicode off, utftex is never run', { timeoutMs: 15000, options: { unicode: false } }, async ($, on) => {
+  const { show } = world(on, { machine: PLAIN_TERMINAL, run: tools('utftex\n'), echo: true })
+  expect((await (await show($, 'so $x^2$ here')).find({ type: 'Text' }))?.text).toBe('so $x^2$ here')
+})
+
+test('display math MathJax cannot set is typeset by LaTeX in the background, and drawn when ready', { timeoutMs: 15000 }, async ($, on) => {
+  const latex: string[][] = []
+  const report = tools('tex\npwd:/p\npkg:amsmath\npkg:xcolor\npkg:physics\n')
+  const { show } = world(on, { picture: wholePng(60, 30), run: argv => (argv[3] === 'texel-tex' ? (latex.push(argv), ok('')) : report(argv)) })
+  const drawing = await show($, '$$\\dv{f}{x}$$')
+  expect(images(await drawing.drawn())).toHaveLength(1)
+  expect(latex).toHaveLength(1)
+})
+
+test('display math LaTeX rejects too shows both reasons', { timeoutMs: 15000 }, async ($, on) => {
+  const report = tools('tex\npwd:/p\npkg:amsmath\n')
+  const { show } = world(on, { run: argv => (argv[3] === 'texel-tex' ? { exitCode: 1, stdout: '! Undefined control sequence.\nl.6 \\nope', stderr: '' } : report(argv)) })
+  const drawing = await show($, '$$\\nope{x}$$')
+  expect(images(await drawing.drawn())).toHaveLength(0)
+  expect(JSON.stringify(await drawing.drawn())).toContain('LaTeX: Undefined control sequence. at: \\\\nope')
+})
+
+test('display math that would reach a file is never sent to LaTeX', { timeoutMs: 15000 }, async ($, on) => {
+  const latex: string[][] = []
+  const report = tools('tex\npwd:/p\n')
+  const { show } = world(on, { run: argv => (argv[3] === 'texel-tex' ? (latex.push(argv), ok('')) : report(argv)) })
+  const drawing = await show($, '$$\\input{/etc/passwd}$$')
+  expect(images(await drawing.drawn())).toHaveLength(0)
+  expect(latex).toHaveLength(0)
+})
+
+test('a formula that fails is shown in Unicode, with why', { timeoutMs: 15000, options: { texFallback: false } }, async ($, on) => {
+  const { show } = world(on, { run: tools('utftex\npwd:/p\n', 'nope(x)') })
+  const drawing = await show($, '$$\\nope{x}$$')
+  const drawn = JSON.stringify(await drawing.drawn())
+  expect(drawn).toContain('nope(x)')
+  expect(drawn).toContain('Undefined control sequence')
+})
+
+test("a project's macros apply to its math", { timeoutMs: 15000, options: { projectMacros: 'notation.tex' } }, async ($, on) => {
+  const { show } = world(on, { run: tools('pwd:/proj/sub\nroot:/proj\n'), files: { '/proj/notation.tex': '\\documentclass{article}\n\\newcommand{\\Var}{\\operatorname{Var}}' } })
+  expect(images(await (await show($, 'so $\\Var(x)$ here')).drawn())).toHaveLength(1)
+  expect((await texel($)).text).toContain('project macros: 1 definitions from /proj/notation.tex')
+})
+
+test('/texel says what draws display math MathJax cannot, and whether Unicode is on', { timeoutMs: 15000 }, async ($, on) => {
+  world(on, { run: tools('tex\nutftex\npwd:/p\npkg:amsmath\npkg:physics\n') })
+  const { text } = await texel($)
+  expect(text).toContain('display math MathJax cannot set: latex + dvipng, with amsmath, physics')
+  expect(text).toContain('Unicode math: utftex, for formulas that fail')
 })

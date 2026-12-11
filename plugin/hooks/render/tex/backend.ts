@@ -7,6 +7,7 @@
 // off and kpathsea's paranoid file access, in texel's cache folder.
 
 import { blockCells, MIN_READABLE, PX_PER_PT, type Grid } from '../../geometry'
+import { EXTRA_PATH } from '../../host'
 import { toBase64 } from '../base64'
 import { hash } from '../hash'
 import { encodePng, readPng } from '../png'
@@ -51,6 +52,7 @@ export type TexOptions = {
 // to stdout for its complaint. Every file but the picture is removed.
 const COMPILE = String.raw`
 set -u
+PATH="$PATH:${EXTRA_PATH}"
 cd "$2" || exit 3
 key="$1"; dpi="$3"; job="$1.$$"
 [ -s "$key.png" ] && exit 0

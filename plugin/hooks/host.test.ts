@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { cacheDir, showsImages, themeFrom, typstFrom, whyNoPictures, type Machine } from './host'
+import { cacheDir, showsImages, themeFrom, toolsCommand, toolsFrom, typstFrom, whyNoPictures, type Machine } from './host'
 
 const mac: Machine = { home: '/Users/a', os: 'Darwin', env: {} }
 const linux: Machine = { home: '/home/a', os: 'Linux', env: {} }
@@ -41,5 +41,22 @@ describe('host', () => {
     expect(themeFrom('dark-ansi', false)).toBe('dark')
     expect(themeFrom('auto', false)).toBe('light')
     expect(themeFrom(undefined, true)).toBe('dark')
+  })
+})
+
+describe('tools', () => {
+  test('what the command printed is read back: TeX with its packages, utftex, and folders', () => {
+    expect(toolsFrom('tex\nutftex\npwd:/p/sub\nroot:/p\npkg:amsmath\npkg:physics\n')).toEqual({ tex: { packages: ['amsmath', 'physics'] }, utftex: true, folders: ['/p/sub', '/p'] })
+  })
+
+  test('nothing printed is nothing found; a root that is the working folder counts once', () => {
+    expect(toolsFrom(undefined)).toEqual({ utftex: false, folders: [] })
+    expect(toolsFrom('pwd:/p\nroot:/p\nroot:')).toEqual({ utftex: false, folders: ['/p'] })
+  })
+
+  test('the command passes the packages as arguments, never in its script', () => {
+    const argv = toolsCommand(['amsmath', 'x;rm -rf'])
+    expect(argv.slice(-2)).toEqual(['amsmath', 'x;rm -rf'])
+    expect(argv[2]).not.toContain('amsmath')
   })
 })

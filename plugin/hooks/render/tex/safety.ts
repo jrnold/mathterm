@@ -25,6 +25,11 @@ const FORBIDDEN = [
   // Building and aliasing command names.
   'csname', 'endcsname', 'catcode', 'uccode', 'lccode', 'scantokens', 'def', 'edef', 'gdef', 'xdef', 'global',
   'let', 'futurelet', 'expandafter', 'afterassignment', 'aftergroup',
+  // LaTeX's and expl3's own ways to the same: a name from text, or syntax in which one is.
+  'UseName', 'ExpandArgs', 'NewCommandCopy', 'RenewCommandCopy', 'DeclareCommandCopy', 'ExplSyntaxOn', 'ExplSyntaxOff',
+  'ProvidesExplPackage', 'primitive', 'pdfprimitive',
+  // pdfTeX's primitives that read a file's bytes, size or date into the page.
+  'pdffiledump', 'filedump', 'pdfmdfivesum', 'mdfivesum', 'pdffilesize', 'filesize', 'pdffilemoddate', 'filemoddate',
 ]
 
 const FORBIDDEN_COMMAND = new RegExp(String.raw`\\(${FORBIDDEN.join('|')})(?![a-zA-Z])`)

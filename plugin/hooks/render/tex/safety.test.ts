@@ -20,6 +20,9 @@ describe('unsafe', () => {
     expect(unsafe('\\let\\x=\\relax')).toMatch(/let/)
     expect(unsafe('^^5cinput')).toMatch(/\^\^/)
     expect(unsafe('\\@@input x')).toMatch(/internals/)
+    expect(unsafe('\\UseName{input}{x}')).toMatch(/UseName/)
+    expect(unsafe('\\ExplSyntaxOn \\use:c{input}')).toMatch(/ExplSyntaxOn/)
+    expect(unsafe('\\pdffiledump length 100 {x}')).toMatch(/pdffiledump/)
   })
 
   test('\\end ends an environment; bare, or the document, it is refused', () => {

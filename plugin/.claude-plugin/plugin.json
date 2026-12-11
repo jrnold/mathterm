@@ -1,14 +1,14 @@
 {
   "name": "texel",
-  "version": "0.1.4",
-  "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal",
+  "version": "0.1.4-jrnold.1",
+  "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal, with a LaTeX fallback, Unicode math, per-term colour and project macros",
   "author": {
     "name": "Julius Arkenberg",
     "email": "julius@rkenberg.de"
   },
   "license": "MIT AND Apache-2.0",
-  "repository": "https://github.com/arki05/texel",
-  "homepage": "https://github.com/arki05/texel",
+  "repository": "https://github.com/jrnold/texel",
+  "homepage": "https://github.com/jrnold/texel",
   "types": "./types/index.d.ts",
   "userConfig": {
     "promptNote": {
@@ -118,6 +118,30 @@
         "always",
         "never"
       ]
+    },
+    "texFallback": {
+      "type": "boolean",
+      "title": "LaTeX fallback for display math",
+      "description": "Display math MathJax cannot set (physics, siunitx, ...) is typeset by the LaTeX installed (latex and dvipng), with shell escape off and a filter on what may reach it.",
+      "default": true
+    },
+    "texPackages": {
+      "type": "string",
+      "title": "LaTeX fallback packages",
+      "description": "Packages the LaTeX fallback loads, those installed: names separated by commas or spaces.",
+      "default": "amsmath, amssymb, mathtools, bm, xcolor, physics, siunitx, mathrsfs, esint"
+    },
+    "unicode": {
+      "type": "boolean",
+      "title": "Unicode math",
+      "description": "Where pictures cannot be drawn, math is written as Unicode text by utftex, if installed (brew install utftex); a display formula that fails is shown that way too.",
+      "default": true
+    },
+    "projectMacros": {
+      "type": "string",
+      "title": "Project macro files",
+      "description": "Files whose \\newcommand, \\DeclareMathOperator and \\def definitions apply to the math in a project, looked for in the working folder and the git root. Empty for none.",
+      "default": "_macros.tex, macros.tex, preamble.tex, .texel/macros.tex"
     }
   }
 }

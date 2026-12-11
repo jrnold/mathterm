@@ -72,3 +72,48 @@ export function themeFrom(setting: unknown, systemIsDark: boolean): Theme {
   if (value.startsWith('dark')) return 'dark'
   return systemIsDark ? 'dark' : 'light'
 }
+
+/**
+ * Where TeX and utftex are commonly installed, past the PATH Claude Code was
+ * started with: a terminal's login PATH has MacTeX's and Homebrew's folders,
+ * an app's often does not.
+ */
+export const EXTRA_PATH = '/Library/TeX/texbin:/opt/homebrew/bin:/usr/local/bin:/usr/texbin'
+
+/** The tools and folders texel looks for once per load, besides typst. */
+export type Tools = {
+  /** latex and dvipng both, and which of the wanted packages kpsewhich finds. */
+  tex?: { packages: string[] }
+  utftex: boolean
+  /** The working folder, then the project's root (git's), where it differs: where project macros are looked for. */
+  folders: string[]
+}
+
+/** The command that reports, a line each, what Tools are made of; `wanted` are package names. */
+export function toolsCommand(wanted: readonly string[]) {
+  const script = [
+    `PATH="$PATH:${EXTRA_PATH}"`,
+    'command -v latex >/dev/null 2>&1 && command -v dvipng >/dev/null 2>&1 && echo tex',
+    'command -v utftex >/dev/null 2>&1 && echo utftex',
+    'echo "pwd:$(pwd)"',
+    'echo "root:$(git rev-parse --show-toplevel 2>/dev/null)"',
+    // Each package kpsewhich finds, by name.
+    'if [ $# -gt 0 ] && command -v kpsewhich >/dev/null 2>&1; then',
+    '  for p in "$@"; do f=$(kpsewhich "$p.sty" 2>/dev/null) && [ -n "$f" ] && echo "pkg:$p"; done',
+    'fi',
+  ].join('\n')
+  return ['/bin/sh', '-c', script, 'texel-tools', ...wanted]
+}
+
+/** What toolsCommand printed, read; nothing found where it printed nothing. */
+export function toolsFrom(stdout: string | undefined): Tools {
+  const lines = (stdout ?? '').split('\n').map(line => line.trim())
+  const value = (prefix: string) => lines.find(line => line.startsWith(prefix))?.slice(prefix.length)
+  const folders = [value('pwd:'), value('root:')].filter((folder): folder is string => Boolean(folder))
+  const packages = lines.filter(line => line.startsWith('pkg:')).map(line => line.slice(4))
+  return {
+    ...(lines.includes('tex') && { tex: { packages } }),
+    utftex: lines.includes('utftex'),
+    folders: [...new Set(folders)],
+  }
+}
