@@ -1,5 +1,5 @@
 // Splits a message's markdown (a reply, or the person's prompt) into what the
-// engine can draw as-is and what texel should turn into pictures. Pure: no
+// engine can draw as-is and what mathterm should turn into pictures. Pure: no
 // `$`, no I/O.
 
 /** How a run of text is drawn. */

@@ -1,4 +1,4 @@
-// Claude Code's look, where texel draws in its place: the colours and the
+// Claude Code's look, where mathterm draws in its place: the colours and the
 // gutter its own transcript uses. No theme key names these, so they are
 // copied (from Claude Code 2.1.29x) and kept here, the one place to update
 // when Claude Code changes them.

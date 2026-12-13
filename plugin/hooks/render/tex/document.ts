@@ -2,7 +2,7 @@
 // installed, the person's and the project's definitions, the ink colour, and
 // the formula in the display environment it needs. Pure.
 
-/** Packages loaded for every formula when installed; texel asks kpsewhich which are. */
+/** Packages loaded for every formula when installed; mathterm asks kpsewhich which are. */
 export const TEX_PACKAGES = ['amsmath', 'amssymb', 'mathtools', 'bm', 'xcolor', 'physics', 'siunitx', 'mathrsfs', 'esint']
 
 export type TexDocument = {

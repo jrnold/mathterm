@@ -1,4 +1,4 @@
-// PNG, as far as texel needs it: written from RGBA pixels (what an Image is
+// PNG, as far as mathterm needs it: written from RGBA pixels (what an Image is
 // sent as, compressed), read back for tests, read whole from another
 // program (dvipng's palette PNGs), and sized from its header.
 
@@ -89,7 +89,7 @@ export const MAX_PNG_PIXELS = 16 * 1024 * 1024
 /**
  * The RGBA pixels of any non-interlaced PNG of 8 bits a channel or fewer:
  * grey, RGB, palette (with tRNS transparency), grey with alpha, RGBA. What
- * dvipng writes, which is a palette; texel's own PNGs read with decodePng.
+ * dvipng writes, which is a palette; mathterm's own PNGs read with decodePng.
  * A PNG larger than `maxPixels` is refused from its header, before anything
  * the size of its pixels is made, and its data never inflates past that size.
  */

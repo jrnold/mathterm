@@ -12,7 +12,7 @@ function sized(png: Uint8Array, width: number, height: number) {
 }
 
 describe('readPng', () => {
-  test('reads the RGBA pixels texel writes', () => {
+  test('reads the RGBA pixels mathterm writes', () => {
     const rgba = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 128])
     expect(readPng(encodePng(rgba, 2, 1))).toEqual({ rgba, width: 2, height: 1 })
   })

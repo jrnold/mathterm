@@ -10,7 +10,7 @@ import { isFailure, verdict, type Picture, type Rendered } from '../render/resul
 import { fenced, type DrawnFailure } from '../render/unicode'
 import { layoutParagraph, type LaidLine, type ParagraphOptions } from './paragraph'
 
-/** A display block's own view (TexelBlockView), and the key it is kept under. */
+/** A display block's own view (MathtermBlockView), and the key it is kept under. */
 export type BlockView = { key: string; zoom: number; source: boolean }
 
 /**

@@ -1,4 +1,4 @@
-// What texel infers about the machine it runs on, from facts the hooks module
+// What mathterm infers about the machine it runs on, from facts the hooks module
 // gathers: where the cache lives, whether the terminal shows images, which
 // typst is installed, which theme applies. Pure: facts in, decisions out.
 
@@ -15,8 +15,8 @@ export type Machine = {
 
 /** Where rendered pictures and measurements are kept: the platform's cache folder. */
 export function cacheDir({ home, os, env }: Machine) {
-  if (os === 'Darwin') return `${home}/Library/Caches/texel`
-  return `${env.XDG_CACHE_HOME || `${home}/.cache`}/texel`
+  if (os === 'Darwin') return `${home}/Library/Caches/mathterm`
+  return `${env.XDG_CACHE_HOME || `${home}/.cache`}/mathterm`
 }
 
 /** How many files the cache keeps; past it, the oldest go, to be drawn again when needed. */
@@ -39,16 +39,16 @@ export function showsImages({ env }: Machine) {
 }
 
 /**
- * Why texel draws no pictures here, if it does not: the `images` setting
+ * Why mathterm draws no pictures here, if it does not: the `images` setting
  * says never, or, on `auto`, the terminal shows none.
  */
 export function whyNoPictures(images: Settings['images'], machine: Machine): string | undefined {
   if (images === 'never') return 'images is set to never in /config'
   if (images === 'always' || showsImages(machine)) return undefined
-  return machine.env.TMUX ? 'pictures do not pass through tmux' : 'this terminal shows no pictures (texel needs kitty or Ghostty)'
+  return machine.env.TMUX ? 'pictures do not pass through tmux' : 'this terminal shows no pictures (mathterm needs kitty or Ghostty)'
 }
 
-/** The oldest typst texel works with: texel.typ and the command line it runs are checked against 0.15. */
+/** The oldest typst mathterm works with: mathterm.typ and the command line it runs are checked against 0.15. */
 const MIN_TYPST = [0, 15] as const
 
 /** Whether typst blocks can be drawn here: with which typst, or why not, in words. */
@@ -80,7 +80,7 @@ export function themeFrom(setting: unknown, systemIsDark: boolean): Theme {
  */
 export const EXTRA_PATH = '/Library/TeX/texbin:/opt/homebrew/bin:/usr/local/bin:/usr/texbin'
 
-/** The tools and folders texel looks for once per load, besides typst. */
+/** The tools and folders mathterm looks for once per load, besides typst. */
 export type Tools = {
   /** latex and dvipng both, and which of the wanted packages kpsewhich finds. */
   tex?: { packages: string[] }
@@ -102,7 +102,7 @@ export function toolsCommand(wanted: readonly string[]) {
     '  for p in "$@"; do f=$(kpsewhich "$p.sty" 2>/dev/null) && [ -n "$f" ] && echo "pkg:$p"; done',
     'fi',
   ].join('\n')
-  return ['/bin/sh', '-c', script, 'texel-tools', ...wanted]
+  return ['/bin/sh', '-c', script, 'mathterm-tools', ...wanted]
 }
 
 /** What toolsCommand printed, read; nothing found where it printed nothing. */

@@ -5,7 +5,7 @@
 //
 // Every formula is held to safety.ts first, and latex runs with shell escape
 // off and kpathsea's paranoid file access, in a folder of its own inside
-// texel's cache folder, its files capped in size.
+// mathterm's cache folder, its files capped in size.
 
 import { blockCells, MIN_READABLE, type Grid } from '../../geometry'
 import { EXTRA_PATH } from '../../host'
@@ -118,7 +118,7 @@ export function createTexBackend({ run, readBase64, cache, cacheDir, grid, docum
     if (refused) return { error: `not sent to LaTeX: ${refused}`, skipped: true }
     const { source, dpi, key } = await locate(body, scale)
     return cache.runs.once(key, async () => {
-      const result = await cache.slots.run(() => run(['/bin/sh', '-c', COMPILE, 'texel-tex', key, cacheDir, String(dpi)], source, PARANOID))
+      const result = await cache.slots.run(() => run(['/bin/sh', '-c', COMPILE, 'mathterm-tex', key, cacheDir, String(dpi)], source, PARANOID))
       if (result.exitCode === 1) return { error: `LaTeX: ${complaint(result.stdout)}` }
       if (result.exitCode !== 0) return { error: `LaTeX could not be run (exit ${result.exitCode})` }
       try {

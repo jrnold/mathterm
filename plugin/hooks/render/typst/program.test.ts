@@ -6,9 +6,9 @@ const style: TypstStyle = { grid: { cellWidth: 8, cellHeight: 17, xHeight: 7.15,
 const block = (maxColumns: number, typst = 'hi') => ({ typst, maxColumns })
 
 describe('program', () => {
-  test("the block's markup is the body of texel.typ's typst-block; the rest are inputs", () => {
+  test("the block's markup is the body of mathterm.typ's typst-block; the rest are inputs", () => {
     const { source, inputs } = program(block(80, '= Title'), style)
-    expect(source).toBe('#import "/texel.typ": *\n#typst-block[\n= Title\n]\n')
+    expect(source).toBe('#import "/mathterm.typ": *\n#typst-block[\n= Title\n]\n')
     expect(inputs).toEqual({ 'cell-width': '8', 'cell-height': '17', 'x-height': '7.15', foreground: 'e6e6e6', 'max-columns': '80', 'fit-columns': '80' })
   })
 

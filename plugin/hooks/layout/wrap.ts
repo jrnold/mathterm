@@ -5,7 +5,7 @@
 import type { TextStyle } from '../markdown/parse'
 
 export type Piece<Box> =
-  /** Text, `dim` for texel's own notes. */
+  /** Text, `dim` for mathterm's own notes. */
   | ({ kind: 'text'; text: string; dim?: boolean } & TextStyle)
   /** A formula: `columns` wide, with `above`/`below` rows beyond the text's. */
   | { kind: 'box'; columns: number; above: number; below: number; box: Box }

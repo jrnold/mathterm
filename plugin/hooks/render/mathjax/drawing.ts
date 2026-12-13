@@ -85,7 +85,7 @@ const ELEMENTS = new Set(['g', 'svg', 'path', 'rect', 'polygon', 'line'])
 function walk(at: At, outer: Context, shapes: Shape[]) {
   const { node } = at
   if (node.tag === 'text') throw new Unsupported(`MathJax's fonts have no ${JSON.stringify(node.text ?? '')}`)
-  if (!ELEMENTS.has(node.tag)) throw new Unsupported(`MathJax drew a <${node.tag}>, which texel does not draw`)
+  if (!ELEMENTS.has(node.tag)) throw new Unsupported(`MathJax drew a <${node.tag}>, which mathterm does not draw`)
   const here = paint(at, outer)
   const inside = node.tag === 'svg' ? nested(at, here) : node.tag === 'g' ? here : undefined
   if (inside) {
@@ -103,7 +103,7 @@ function nested(at: At, here: Context): Context {
   const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(k => number(node, k)) as [number, number, number, number]
   const [vx, vy, vw, vh] = viewBoxOf(node)
   // MathJax's nested <svg>s show their viewBox at its own size.
-  if (Math.abs(width - vw) > 0.01 || Math.abs(height - vh) > 0.01) throw new Unsupported('MathJax drew a scaled <svg>, which texel does not draw')
+  if (Math.abs(width - vw) > 0.01 || Math.abs(height - vh) > 0.01) throw new Unsupported('MathJax drew a scaled <svg>, which mathterm does not draw')
   const clip = STYLESHEET.unclipped.applies(at) ? here.clip : intersect(here.clip, boxThrough(here.matrix, x, y, width, height))
   return { ...here, matrix: multiply(here.matrix, [1, 0, 0, 1, x - vx, y - vy]), clip }
 }
@@ -116,10 +116,10 @@ function outlinesFor(at: At, here: Context): Outline[] {
   const fill = (outline: () => Outline[]) => (here.fill ? outline() : [])
   switch (node.tag) {
     case 'path':
-      if (stroked) throw new Unsupported('MathJax drew a stroked <path>, which texel does not draw')
+      if (stroked) throw new Unsupported('MathJax drew a stroked <path>, which mathterm does not draw')
       return fill(() => outlinesOf(node.attrs.d ?? ''))
     case 'polygon': {
-      if (stroked) throw new Unsupported('MathJax drew a stroked <polygon>, which texel does not draw')
+      if (stroked) throw new Unsupported('MathJax drew a stroked <polygon>, which mathterm does not draw')
       const points = numbers(node.attrs.points, -1)
       const corners = points.flatMap((_, j) => (j % 2 ? [] : [[points[j]!, points[j + 1]!] as Point]))
       return corners.length > 2 ? fill(() => [{ start: corners[0]!, segments: corners.slice(1).map(p => [p]) }]) : []
@@ -201,16 +201,16 @@ function transform(text: string): Matrix {
       m = multiply(m, [1, 0, 0, 1, cx, cy])
       m = multiply(m, [cos, sin, -sin, cos, 0, 0])
       m = multiply(m, [1, 0, 0, 1, -cx, -cy])
-    } else throw new Unsupported(`MathJax drew with transform ${op}(${args}), which texel does not draw`)
+    } else throw new Unsupported(`MathJax drew with transform ${op}(${args}), which mathterm does not draw`)
     if (operation.lastIndex === text.length) break
   }
-  if (text.trim() && operation.lastIndex !== text.length) throw new Unsupported(`MathJax drew with transform ${text}, which texel does not draw`)
+  if (text.trim() && operation.lastIndex !== text.length) throw new Unsupported(`MathJax drew with transform ${text}, which mathterm does not draw`)
   return m
 }
 
 // The box `x`, `y`, `width`, `height` through `m`, which must keep it a box.
 function boxThrough(m: Matrix, x: number, y: number, width: number, height: number): Box {
-  if (m[1] !== 0 || m[2] !== 0) throw new Unsupported('MathJax drew a turned <svg>, which texel does not draw')
+  if (m[1] !== 0 || m[2] !== 0) throw new Unsupported('MathJax drew a turned <svg>, which mathterm does not draw')
   const [a, b] = [apply(m, [x, y]), apply(m, [x + width, y + height])]
   return { left: Math.min(a[0], b[0]), top: Math.min(a[1], b[1]), right: Math.max(a[0], b[0]), bottom: Math.max(a[1], b[1]) }
 }
@@ -222,7 +222,7 @@ function intersect(a: Box | undefined, b: Box): Box {
 
 function numbers(text = '', count: number): number[] {
   const values = text.split(/[\s,]+/).filter(Boolean).map(Number)
-  if ((count >= 0 && values.length !== count) || values.some(Number.isNaN)) throw new Unsupported(`MathJax drew with ${JSON.stringify(text)}, which texel does not read`)
+  if ((count >= 0 && values.length !== count) || values.some(Number.isNaN)) throw new Unsupported(`MathJax drew with ${JSON.stringify(text)}, which mathterm does not read`)
   return values
 }
 
@@ -237,7 +237,7 @@ function number(node: SvgNode, key: string, fallback?: number): number {
 // A length in user units: a number, or one in `px`, which are the same.
 function parseLength(text: string): number {
   const value = Number(text.trim().replace(/px$/, ''))
-  if (text.trim() === '' || Number.isNaN(value)) throw new Unsupported(`MathJax drew with length ${JSON.stringify(text)}, which texel does not read`)
+  if (text.trim() === '' || Number.isNaN(value)) throw new Unsupported(`MathJax drew with length ${JSON.stringify(text)}, which mathterm does not read`)
   return value
 }
 
@@ -289,7 +289,7 @@ export function outlinesOf(d: string): Outline[] {
       control = c2
     } else if (kind === 'Z') {
       // Numbers after a close belong to no command.
-      if (!lettered) throw new Unsupported('MathJax drew a path with numbers after Z, which texel does not read')
+      if (!lettered) throw new Unsupported('MathJax drew a path with numbers after Z, which mathterm does not read')
       if (outline) {
         outlines.push(outline)
         cur = outline.start
@@ -297,7 +297,7 @@ export function outlinesOf(d: string): Outline[] {
       }
       control = undefined
     } else {
-      throw new Unsupported(`MathJax drew a path with ${command}, which texel does not draw`)
+      throw new Unsupported(`MathJax drew a path with ${command}, which mathterm does not draw`)
     }
   }
   if (outline) outlines.push(outline)

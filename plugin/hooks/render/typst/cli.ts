@@ -1,6 +1,6 @@
 // The Compiler that runs the `typst` command line, one process per program,
 // a few at a time. Each program's source goes in on stdin, its inputs as
-// `--input` flags, with texel.typ's folder as the root.
+// `--input` flags, with mathterm.typ's folder as the root.
 
 import type { RenderFailure } from '../result'
 import type { Compiler } from './compiler'
@@ -12,11 +12,11 @@ export type CliOptions = {
   run: Run
   /** Shared by every draw, so the cap holds across the session. */
   limiter: Limiter
-  /** The folder holding texel.typ. */
+  /** The folder holding mathterm.typ. */
   libDir: string
   /** `typst --version`'s version: part of what makes the output. */
   version: string
-  /** A hash of texel.typ: the rest of what makes it. */
+  /** A hash of mathterm.typ: the rest of what makes it. */
   libraryHash: string
 }
 
@@ -30,7 +30,7 @@ function complaint(stderr: string): RenderFailure {
 
 export function cliCompiler({ run, limiter, libDir, version, libraryHash }: CliOptions): Compiler {
   return {
-    id: `typst-cli ${version} texel.typ ${libraryHash}`,
+    id: `typst-cli ${version} mathterm.typ ${libraryHash}`,
 
     async compile(program, out) {
       const inputs = Object.entries(program.inputs).flatMap(([name, value]) => ['--input', `${name}=${value}`])

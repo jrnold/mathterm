@@ -1,7 +1,7 @@
-// Bundles the third-party code texel ships into the plugin, as plain ES
+// Bundles the third-party code mathterm ships into the plugin, as plain ES
 // modules a hooks module can import: no dynamic import, no require, each file
 // under the 1 MiB a hooks module may import. Each library is bundled from an
-// entry of texel's own in scripts/, which says what of it texel uses, into a
+// entry of mathterm's own in scripts/, which says what of it mathterm uses, into a
 // vendor folder with its licence, a note of where it came from, and the
 // entry's types.
 //
@@ -23,7 +23,7 @@ type Vendor = {
   /** Who holds its copyright, and its licence, as its LICENSE says. */
   holder: string
   license: string
-  /** texel's entry into it, in scripts/. */
+  /** mathterm's entry into it, in scripts/. */
   entry: string
   /** Where the bundle goes, in the plugin. */
   out: string
@@ -93,8 +93,8 @@ The files here are ${pkg} ${version} (${url}), Copyright ${holder},
 licensed under the ${license} (LICENSE here).
 
 They are generated, not edited: \`npm run build:vendor\` bundles the part of it
-texel uses (scripts/${entry}: ${uses}) with esbuild into ES modules, laid out as code and not minified.
-texel's own code in scripts/${entry} is MIT like the rest of texel.
+mathterm uses (scripts/${entry}: ${uses}) with esbuild into ES modules, laid out as code and not minified.
+mathterm's own code in scripts/${entry} is MIT like the rest of mathterm.
 `,
   )
   const files = readdirSync(dir)

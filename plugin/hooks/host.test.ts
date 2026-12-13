@@ -7,9 +7,9 @@ const linux: Machine = { home: '/home/a', os: 'Linux', env: {} }
 
 describe('host', () => {
   test('the cache lives where the platform keeps caches', () => {
-    expect(cacheDir(mac)).toBe('/Users/a/Library/Caches/texel')
-    expect(cacheDir(linux)).toBe('/home/a/.cache/texel')
-    expect(cacheDir({ ...linux, env: { XDG_CACHE_HOME: '/tmp/c' } })).toBe('/tmp/c/texel')
+    expect(cacheDir(mac)).toBe('/Users/a/Library/Caches/mathterm')
+    expect(cacheDir(linux)).toBe('/home/a/.cache/mathterm')
+    expect(cacheDir({ ...linux, env: { XDG_CACHE_HOME: '/tmp/c' } })).toBe('/tmp/c/mathterm')
   })
 
   test('images show in kitty and Ghostty, never through tmux', () => {

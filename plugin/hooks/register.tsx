@@ -1,6 +1,6 @@
-// texel's hooks: redraw assistant replies and the person's own prompts with
+// mathterm's hooks: redraw assistant replies and the person's own prompts with
 // their math and typst rendered, tell the model it may write math, and answer
-// /texel. The only module that touches `$`: it gathers facts about the
+// /mathterm. The only module that touches `$`: it gathers facts about the
 // machine and Claude Code (host.ts and settings.ts decide what they mean),
 // prepares what the view draws with, and hands it each message.
 
@@ -20,7 +20,7 @@ import type { BlockRenderer } from './render/renderer'
 import { createTexBackend, TexCache, withTex } from './render/tex/backend'
 import { unsafeDefinition } from './render/tex/safety'
 import { createUtfBackend, unicodeMessage, withUnicode, type UtfBackend } from './render/unicode'
-import type { TexelBlockView, TexelBlockViews } from '../types'
+import type { MathtermBlockView, MathtermBlockViews } from '../types'
 import { createTypstBackend, TypstCache, typstBlocks, type Io } from './render/typst/backend'
 import { cliCompiler, type Run } from './render/typst/cli'
 import type { TypstStyle } from './render/typst/program'
@@ -28,27 +28,27 @@ import { readSettings, type Settings } from './settings'
 import { drawMessage, type BlockControls } from './view/message'
 import { drawModes } from './view/mode'
 
-// The folder of texel.typ, within the plugin.
+// The folder of mathterm.typ, within the plugin.
 const LIB = 'hooks/render/typst'
 // Personal LaTeX macros (`\newcommand`s), led into every formula; the model never sees them.
-const MACROS = '.config/texel/macros.tex'
+const MACROS = '.config/mathterm/macros.tex'
 
 /**
- * What texel learns once per load: the machine, its typst, LaTeX and utftex,
- * texel.typ's fingerprint, and the project's macro definitions with the files
+ * What mathterm learns once per load: the machine, its typst, LaTeX and utftex,
+ * mathterm.typ's fingerprint, and the project's macro definitions with the files
  * they came from.
  */
 type Host = { machine: Machine; typst: TypstStatus; tools: Tools; systemIsDark: boolean; libraryHash: string; project: { definitions: string[]; files: string[] } }
 
 let host: Promise<Host> | undefined
-// `/texel source`: every message shown as its source, for reading or copying.
-// Session state, so a reload of texel (a change of settings) keeps it, and
+// `/mathterm source`: every message shown as its source, for reading or copying.
+// Session state, so a reload of mathterm (a change of settings) keeps it, and
 // every message that read it is drawn again when it changes.
-const showingSource = atom({ plugin: 'texel', key: 'showingSource' } as const, false)
+const showingSource = atom({ plugin: 'mathterm', key: 'showingSource' } as const, false)
 // A message's blocks' own views, one member per message: session state too,
 // so a block keeps its zoom, or its source shown, through a reload and a resize.
-const blocks = atom({ plugin: 'texel', key: 'blocks' } as const, {})
-const UNSET: TexelBlockView = { zoom: 1, source: false }
+const blocks = atom({ plugin: 'mathterm', key: 'blocks' } as const, {})
+const UNSET: MathtermBlockView = { zoom: 1, source: false }
 // The least and most a block's own zoom may make it, against typstScale.
 const ZOOM_RANGE = [0.25, 4] as const
 const mathCache = new MathCache()
@@ -112,7 +112,7 @@ async function learnHost($: EngineInterface, settings: Settings): Promise<Host> 
     typst: output($.process.run(['typst', '--version'])),
     tools: output($.process.run(toolsCommand(settings.texFallback ? settings.texPackages : []))),
     appearance: output($.process.run(['defaults', 'read', '-g', 'AppleInterfaceStyle'])),
-    libraryHash: $.fs.read(`${$.plugin.root}/${LIB}/texel.typ`).then(hash),
+    libraryHash: $.fs.read(`${$.plugin.root}/${LIB}/mathterm.typ`).then(hash),
   })
   const machine: Machine = { home: home ?? '', os: os ?? '', env }
   await $.process.run(['mkdir', '-p', cacheDir(machine)])
@@ -157,7 +157,7 @@ function texRenderer($: EngineInterface, known: Host, first: BlockRenderer, grid
 }
 
 // Claude Code's theme, light or dark, as it is now: read on every draw, so
-// a change of theme is in the next one, and texel needs no hook on the
+// a change of theme is in the next one, and mathterm needs no hook on the
 // setting itself.
 async function themeOf($: EngineInterface, known: Host): Promise<Theme> {
   const rows = await $.config.list()
@@ -172,7 +172,7 @@ function files($: EngineInterface): Io {
   }
 }
 
-// Typst blocks: drawn by the typst installed, or, where texel cannot use
+// Typst blocks: drawn by the typst installed, or, where mathterm cannot use
 // it, not rendered, saying what it needs.
 function typstRenderer($: EngineInterface, known: Host, style: TypstStyle, settings: Settings): BlockRenderer {
   if ('unavailable' in known.typst) {
@@ -193,7 +193,7 @@ function typstRenderer($: EngineInterface, known: Host, style: TypstStyle, setti
 }
 
 // Every display block's view, by its segment's index, from the message's own.
-async function blockViews(segments: Segment[], own: TexelBlockViews) {
+async function blockViews(segments: Segment[], own: MathtermBlockViews) {
   const views = new Map<number, BlockView>()
   await Promise.all(
     segments.map(async (segment, i) => {
@@ -206,7 +206,7 @@ async function blockViews(segments: Segment[], own: TexelBlockViews) {
 }
 
 // `view` changed by `change`, the rest of the message's views as they were.
-const changed = (own: TexelBlockViews, key: string, change: (view: TexelBlockView) => TexelBlockView) => ({ ...own, [key]: change(own[key] ?? UNSET) })
+const changed = (own: MathtermBlockViews, key: string, change: (view: MathtermBlockView) => MathtermBlockView) => ({ ...own, [key]: change(own[key] ?? UNSET) })
 
 // What a block's controls do, in the message `e` draws. A change to the
 // message's views draws it again, its read having subscribed the drawing.
@@ -223,7 +223,7 @@ function blockControls($: EngineInterface, e: RenderInput<'AssistantMessage' | '
 }
 
 /**
- * A message drawn, or undefined where texel leaves it to the engine: nothing
+ * A message drawn, or undefined where mathterm leaves it to the engine: nothing
  * in it to render, no pictures here, or sources asked for. A prompt is
  * painted as Claude Code paints its row, with a column of padding either side.
  */
@@ -252,7 +252,7 @@ async function draw($: EngineInterface, e: RenderInput<'AssistantMessage' | 'Use
 }
 
 /**
- * A reply as text, its math in Unicode, where texel draws no pictures here
+ * A reply as text, its math in Unicode, where mathterm draws no pictures here
  * and utftex can: `e` with its text rewritten, or `e` as it was.
  */
 async function asUnicode($: EngineInterface, e: RenderInput<'AssistantMessage', 'terminal'>, settings: Settings) {
@@ -266,7 +266,7 @@ async function asUnicode($: EngineInterface, e: RenderInput<'AssistantMessage', 
   return text === undefined ? e : { ...e, props: { ...e.props, text } }
 }
 
-// What `/texel` reports: what texel draws with here.
+// What `/mathterm` reports: what mathterm draws with here.
 function status(settings: Settings, known: Host, sources: boolean) {
   const { typst, tools, project } = known
   const why = whyNoPictures(settings.images, known.machine)
@@ -280,7 +280,7 @@ function status(settings: Settings, known: Host, sources: boolean) {
     `  Unicode math: ${unicode}`,
     `  project macros: ${macros}`,
     `  typst blocks: ${'version' in typst ? `typst ${typst.version}${settings.typstPackages ? '' : ', packages off'}` : `off, ${typst.unavailable}`}`,
-    `  showing: ${sources ? 'sources; /texel source renders again' : 'rendered; /texel source shows sources'}`,
+    `  showing: ${sources ? 'sources; /mathterm source renders again' : 'rendered; /mathterm source shows sources'}`,
   ].join('\n')
 }
 
@@ -310,7 +310,7 @@ export const register: Register = (on, options) => {
     return { sections: [...composed.sections, section] }
   })
 
-  // texel's label among the footer's mode labels, where it draws: which way
+  // mathterm's label among the footer's mode labels, where it draws: which way
   // messages are shown, and a click to switch them.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || whyNoPictures(settings.images, (await hostOf($, settings)).machine)) return next(e)
@@ -319,16 +319,16 @@ export const register: Register = (on, options) => {
   })
 
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'texel', description: 'What texel draws with; `source` shows sources instead', argumentHint: '[source]', immediate: true })
+    await $.command.register({ name: 'mathterm', description: 'What mathterm draws with; `source` shows sources instead', argumentHint: '[source]', immediate: true })
     return next(e)
   })
 
-  on('command.run', { command: 'texel' }, async ($, e) => {
+  on('command.run', { command: 'mathterm' }, async ($, e) => {
     if (e.args.trim().toLowerCase() === 'source') {
       const why = whyNoPictures(settings.images, (await hostOf($, settings)).machine)
-      if (why) return { text: `nothing to switch: texel is not drawing here (${why}), so every message shows as Claude Code draws it` }
+      if (why) return { text: `nothing to switch: mathterm is not drawing here (${why}), so every message shows as Claude Code draws it` }
       const sources = await update($, showingSource, shown => !shown)
-      return { text: sources ? 'showing sources; /texel source renders again' : 'rendering again' }
+      return { text: sources ? 'showing sources; /mathterm source renders again' : 'rendering again' }
     }
     return { text: status(settings, await hostOf($, settings), await read($, showingSource)) }
   })

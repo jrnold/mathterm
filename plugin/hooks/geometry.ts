@@ -1,4 +1,4 @@
-// The geometry texel lays things out in: the terminal's cell grid and font,
+// The geometry mathterm lays things out in: the terminal's cell grid and font,
 // a formula's ink, and the limits of a picture. Shared by layout, rendering
 // and the view; it depends on nothing.
 

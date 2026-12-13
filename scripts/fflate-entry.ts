@@ -1,4 +1,4 @@
-// The part of fflate texel bundles into the plugin (scripts/build-vendor.mts):
+// The part of fflate mathterm bundles into the plugin (scripts/build-vendor.mts):
 // zlib compression, as a PNG's image data is compressed, and its reverse.
 
 import { unzlibSync, zlibSync } from 'fflate'

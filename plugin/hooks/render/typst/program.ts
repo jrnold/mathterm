@@ -1,4 +1,4 @@
-// texel's contract with texel.typ: the program that lays out a typst block,
+// mathterm's contract with mathterm.typ: the program that lays out a typst block,
 // as a fixed main file and the inputs it reads. Everything that varies is an
 // input; only the block's own markup is source. Pure: jobs in, programs out.
 
@@ -20,7 +20,7 @@ const WIDTH = 'max-columns'
 const FIT = 'fit-columns'
 
 /**
- * The program that lays out `job` through texel.typ's `typst-block`.
+ * The program that lays out `job` through mathterm.typ's `typst-block`.
  *
  * At `scale` (times the job's `zoom`), the block is laid out on cells `scale` times smaller, its text
  * still the terminal's size, and drawn at a ppi that gives every one of those
@@ -31,7 +31,7 @@ export function program(job: TypstJob, { grid, color, scale }: TypstStyle): Prog
   const size = scale * (job.zoom ?? 1)
   const cellWidth = grid.cellWidth / size
   return {
-    source: `#import "/texel.typ": *\n#typst-block[\n${withoutPageRules(job.typst)}\n]\n`,
+    source: `#import "/mathterm.typ": *\n#typst-block[\n${withoutPageRules(job.typst)}\n]\n`,
     inputs: {
       'cell-width': String(cellWidth),
       'cell-height': String(grid.cellHeight / size),
@@ -56,7 +56,7 @@ const PAGE_RULE = /(?:#|(?<=[{;]\s*|^\s*))set\s+page\s*\(/gm
 /**
  * `typst` without its `set page(…)` rules, each blanked up to its closing
  * parenthesis but for its line breaks, so typst's line numbers still hold.
- * texel sizes the page itself, and typst allows no page rule in the box a
+ * mathterm sizes the page itself, and typst allows no page rule in the box a
  * block is measured in; a block written as a document of its own has one.
  */
 export function withoutPageRules(typst: string) {

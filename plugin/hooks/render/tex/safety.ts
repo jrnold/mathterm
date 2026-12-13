@@ -59,7 +59,7 @@ function unsafeEnvironment(tex: string): string | undefined {
   for (const [use, command, name] of tex.matchAll(ENVIRONMENT_USE)) {
     if (name === undefined) return command === 'end' ? 'it uses \\end outside an environment' : `it uses \\${command} without an environment's name`
     if (name === 'document') return 'it begins or ends a document'
-    if (!ENVIRONMENTS.has(name)) return `it uses ${use.replace(/\s+/g, '')}, an environment texel never sends to LaTeX`
+    if (!ENVIRONMENTS.has(name)) return `it uses ${use.replace(/\s+/g, '')}, an environment mathterm never sends to LaTeX`
   }
   return undefined
 }
@@ -76,7 +76,7 @@ export const MAX_TEX = 8000
 export function unsafe(tex: string): string | undefined {
   if (tex.length > MAX_TEX) return `longer than ${MAX_TEX} characters`
   const forbidden = FORBIDDEN_COMMAND.exec(tex)
-  if (forbidden) return `it uses \\${forbidden[1]}, which texel never sends to LaTeX`
+  if (forbidden) return `it uses \\${forbidden[1]}, which mathterm never sends to LaTeX`
   const internal = /\\[a-zA-Z]*@[a-zA-Z@]*/.exec(tex)
   if (internal) return `it uses ${internal[0]}, one of LaTeX's internals`
   if (tex.includes('^^')) return 'it spells a character with ^^'

@@ -2,7 +2,7 @@
 // cannot go: a terminal without images, where the whole message is written
 // out again with its formulas as text; and a formula neither MathJax nor
 // LaTeX could set, shown as a drawing rather than its bare source. utftex is
-// the one installed, run as a process: texel bundles none of it.
+// the one installed, run as a process: mathterm bundles none of it.
 
 import type { Segment } from '../markdown/parse'
 import type { BlockRenderer } from './renderer'

@@ -1,15 +1,16 @@
-# texel
+# mathterm
 
-> **This is a fork.** [jrnold/texel](https://github.com/jrnold/texel) is a fork
-> of [arki05/texel](https://github.com/arki05/texel) by Julius Arkenberg, who
-> wrote texel. This fork adds a LaTeX fallback for display math MathJax can't
-> set, Unicode math via `utftex` where pictures can't go, per-term colour,
-> project macros, and math in the text colour by default; see
-> [Fork additions](#fork-additions). Everything else is upstream's work.
+> **Based on texel.** mathterm began as a fork of
+> [arki05/texel](https://github.com/arki05/texel) by Julius Arkenberg, who
+> wrote its core: the MathJax renderer, the typst backend and the layout. It
+> now goes its own way and does not track upstream. It adds a LaTeX fallback
+> for display math MathJax can't set, Unicode math via `utftex` where pictures
+> can't go, per-term colour, project macros, math in the text colour by
+> default, and a pixel-density setting; see [Additions](#additions).
 
 ## Built by Claude, for Claude.
 
-Typeset math in Claude Code's terminal. texel is a Claude Code plugin that
+Typeset math in Claude Code's terminal. mathterm is a Claude Code plugin that
 redraws Claude's replies, and your own prompts, with LaTeX math and typst
 blocks rendered as images, inline with the text around them. Inspired by
 [pi-math](https://github.com/Fadouse/pi-math).
@@ -27,22 +28,22 @@ blocks rendered as images, inline with the text around them. Inspired by
   typst, as a figure (cetz diagrams, tables) or as prose laid out at the
   terminal's width, up to `typstMaxWidth`. A whole reply can be one:
 
-  ![A reply written as one typst block: headings, a diagram of texel's pipeline, a table and display math, typeset in the terminal](docs/screenshot-typst.png)
+  ![A reply written as one typst block: headings, a diagram of mathterm's pipeline, a table and display math, typeset in the terminal](docs/screenshot-typst.png)
 - **Claude knows.** A short note in the system prompt tells Claude this
   terminal typesets LaTeX, and typst blocks where typst can draw them.
 
 ## Requirements
 
 - **Claude Code 2.1.292 or newer**, with plugin hooks (mods). They are early
-  access, so texel may need updating as Claude Code changes.
+  access, so mathterm may need updating as Claude Code changes.
 - **A terminal that shows Claude Code's images**: kitty, Ghostty, or cmux
-  (Ghostty-based). Not through tmux. Elsewhere texel steps aside and Claude
+  (Ghostty-based). Not through tmux. Elsewhere mathterm steps aside and Claude
   Code's own rendering stays.
 - **Optional: typst 0.15 or newer** (tested with 0.15), for ```` ```typst ```` blocks
   (`brew install typst`). Without it, LaTeX still renders; a typst block shows
   its source and says what it needs.
 
-## Fork additions
+## Additions
 
 - **LaTeX fallback.** Display math that MathJax can't set (`physics`,
   `siunitx`, `mathrsfs`, `esint`, ...) is typeset by your own LaTeX
@@ -53,7 +54,7 @@ blocks rendered as images, inline with the text around them. Inspired by
   ...), or opens an environment other than the math ones (`pmatrix`,
   `aligned`, `cases`, ...), named as written. LaTeX then runs with shell
   escape off and kpathsea's paranoid file access, each formula in a folder
-  of its own inside texel's cache folder, its files capped in size; a picture
+  of its own inside mathterm's cache folder, its files capped in size; a picture
   too large to show is refused from its header before it is read. Only
   packages `kpsewhich` finds are loaded.
 - **Unicode math.** With [utftex](https://github.com/bartp5/libtexprintf)
@@ -63,23 +64,23 @@ blocks rendered as images, inline with the text around them. Inspired by
   that fails everywhere is shown as its Unicode drawing above the reason.
   utftex is run as a program, not bundled, so the plugin stays MIT.
 - **Math in the text colour.** Math follows the theme's text colour by
-  default, light or dark, as typst blocks do; upstream draws it in
+  default, light or dark, as typst blocks do; texel draws it in
   `#b3bd5a`. Set `mathColor` for a colour of your own.
 - **Per-term colour.** `\color` and `\textcolor` colour their own terms;
   the rest stays in the math colour. xcolor's `HTML` model works too
   (`\definecolor{ct-blue}{HTML}{0072B2}`), as written by `colorterms.sty`.
 - **Project macros.** `\newcommand`, `\renewcommand`, `\providecommand`,
   `\DeclareMathOperator`, `\def` and `\definecolor` definitions are read
-  from `_macros.tex`, `macros.tex`, `preamble.tex` or `.texel/macros.tex` in
+  from `_macros.tex`, `macros.tex`, `preamble.tex` or `.mathterm/macros.tex` in
   the working folder and the git root (nearest wins), on top of
-  `~/.config/texel/macros.tex`. Only the definitions are taken, so a full
+  `~/.config/mathterm/macros.tex`. Only the definitions are taken, so a full
   preamble or a Quarto file holding a `$$ \newcommand... $$` block works.
   A file that links outside the project is not read, and the definitions
   sent to LaTeX are held to the same filter as formulas. Claude Code runs no
-  programs for texel in a folder you haven't trusted; in one you trust but
+  programs for mathterm in a folder you haven't trusted; in one you trust but
   didn't write, set `projectMacros` to empty to keep its files out.
 
-`/texel` reports each: which LaTeX packages were found, whether utftex is in
+`/mathterm` reports each: which LaTeX packages were found, whether utftex is in
 use, and which macro files were read.
 
 ## Install
@@ -87,29 +88,28 @@ use, and which macro files were read.
 In Claude Code:
 
 ```
-/plugin install texel --marketplace jrnold/texel
+/plugin install mathterm --marketplace jrnold/mathterm
 ```
 
-Answer `y` to add the marketplace, then choose a scope. texel is active at once.
-From a shell: `claude plugin install texel --marketplace jrnold/texel`.
+Answer `y` to add the marketplace, then choose a scope. mathterm is active at once.
+From a shell: `claude plugin install mathterm --marketplace jrnold/mathterm`.
 
-The marketplace is named `jrnold-texel` so it does not conflict with upstream
-`arki05/texel`; if both are installed, disable upstream's `texel` so they do
-not hook the same transcript.
+If texel (`arki05/texel`) is also installed, disable it, so the two do not
+hook the same transcript.
 
 ## Use
 
-Ask Claude for anything with math in it; it writes LaTeX, and texel draws it.
+Ask Claude for anything with math in it; it writes LaTeX, and mathterm draws it.
 Your own prompts are rendered too.
 
 | Command | What it does |
 |---|---|
-| `/texel` | What texel draws with here: pictures on or off, typst found or not. |
-| `/texel source` | Shows every message as its source, for reading or copying, until you run it again. Selecting a rendered formula copies placeholder characters, not its LaTeX. |
+| `/mathterm` | What mathterm draws with here: pictures on or off, typst found or not. |
+| `/mathterm source` | Shows every message as its source, for reading or copying, until you run it again. Selecting a rendered formula copies placeholder characters, not its LaTeX. |
 
-The prompt's footer names texel among its modes: `texel: rendered` while messages are rendered, `texel: source` while they show their source. A click on it switches, as `/texel source` does. On a typst block or display math, the pointer shows its own controls: zoom (typst), its source, and a copy of it.
+The prompt's footer names mathterm among its modes: `mathterm: rendered` while messages are rendered, `mathterm: source` while they show their source. A click on it switches, as `/mathterm source` does. On a typst block or display math, the pointer shows its own controls: zoom (typst), its source, and a copy of it.
 
-**Your own macros.** `~/.config/texel/macros.tex` is read before every
+**Your own macros.** `~/.config/mathterm/macros.tex` is read before every
 formula, so `\newcommand`s there work everywhere; Claude never sees the file.
 
 ```latex
@@ -119,7 +119,7 @@ formula, so `\newcommand`s there work everywhere; Claude never sees the file.
 
 ## Settings
 
-All in `/config`, under texel.
+All in `/config`, under mathterm.
 
 | Setting | Default | |
 |---|---|---|
@@ -138,14 +138,14 @@ All in `/config`, under texel.
 | `texFallback` | on | Typeset display math MathJax can't set with the LaTeX installed. |
 | `texPackages` | amsmath, amssymb, mathtools, bm, xcolor, physics, siunitx, mathrsfs, esint | Packages the LaTeX fallback loads, those installed. |
 | `unicode` | on | Write math in Unicode with utftex where pictures can't be drawn, and for formulas that fail. |
-| `projectMacros` | `_macros.tex, macros.tex, preamble.tex, .texel/macros.tex` | The project's macro files, looked for in the working folder and the git root; empty for none. |
+| `projectMacros` | `_macros.tex, macros.tex, preamble.tex, .mathterm/macros.tex` | The project's macro files, looked for in the working folder and the git root; empty for none. |
 
 ## Limitations
 
 - **No `\colorbox` backgrounds.** `\color` and `\textcolor` colour their
   terms; a `\colorbox` shows its contents without the box's background.
 - **Rendered math cannot be copied.** Selecting it copies placeholder
-  characters; `/texel source` shows the LaTeX.
+  characters; `/mathterm source` shows the LaTeX.
 - **Characters MathJax's fonts lack.** In `\text{…}`, accented Latin letters
   (ä, é, ñ, š, …) are drawn; ß, æ, ø, å, ç, Greek, Cyrillic and CJK are not,
   and a formula using them shows its source and names the character.
@@ -160,10 +160,10 @@ All in `/config`, under texel.
 
 ## How it works
 
-texel hooks Claude Code's rendering of transcript rows. A reply's markdown is
+mathterm hooks Claude Code's rendering of transcript rows. A reply's markdown is
 split into prose, inline math, display math and typst blocks.
 
-- **LaTeX** goes to MathJax, bundled into the plugin, whose SVG texel fills
+- **LaTeX** goes to MathJax, bundled into the plugin, whose SVG mathterm fills
   into pixels itself: a plugin has no canvas and no WebAssembly. MathJax's
   SVG is read as outlines (strokes, clipping and its stylesheet's table
   rules included; anything else is refused, not guessed at), and a small
@@ -172,27 +172,27 @@ split into prose, inline math, display math and typst blocks.
   bundled fflate). Development checks the drawing against resvg over a
   corpus of formulas.
 - **typst blocks** go to the `typst` command line, a few at a time, and are
-  cached by content in your cache folder (`~/Library/Caches/texel`, or
-  `$XDG_CACHE_HOME/texel`). A block is laid out on the terminal's cells with
+  cached by content in your cache folder (`~/Library/Caches/mathterm`, or
+  `$XDG_CACHE_HOME/mathterm`). A block is laid out on the terminal's cells with
   its text at the terminal's size (at `typstScale`, on cells that much
   smaller), and drawn at 24 pixels to a column whatever its scale.
 - **Inline formulas** are measured, then fitted into their line in whole
-  terminal rows; texel wraps those paragraphs itself so every row lines up.
+  terminal rows; mathterm wraps those paragraphs itself so every row lines up.
 - **Nothing waits.** A picture not ready yet shows its source and is drawn
   when it is, so a resize or a long reply never holds up the transcript.
 
-## What texel runs, reads and sends
+## What mathterm runs, reads and sends
 
-texel draws what is already in your transcript. It sends nothing over the
+mathterm draws what is already in your transcript. It sends nothing over the
 network, reads no credential, and passes nothing it reads to a program but
 a typst block's own markup to typst, and, in this fork, display math (with
 your and the project's macro definitions) to LaTeX and math to utftex.
 
 - **Reads:** the environment variables `HOME`, `XDG_CACHE_HOME`, `TERM`,
   `TERM_PROGRAM`, `KITTY_WINDOW_ID` and `TMUX` (where its cache lives, and
-  whether the terminal shows pictures); your `~/.config/texel/macros.tex`,
+  whether the terminal shows pictures); your `~/.config/mathterm/macros.tex`,
   if you have one, which goes into MathJax inside the plugin; its own
-  `texel.typ`; and the pictures it cached, which go to the terminal.
+  `mathterm.typ`; and the pictures it cached, which go to the terminal.
 - **Runs**, once when it loads: `uname -s` (which system), `defaults read -g
   AppleInterfaceStyle` (macOS's light or dark appearance), `typst --version`
   (whether typst blocks can be drawn), `mkdir -p` on its cache folder, and a
@@ -207,16 +207,16 @@ your and the project's macro definitions) to LaTeX and math to utftex.
   then `mv` to put the finished file in place. These commands carry the
   cache folder's path and the block's settings as arguments, so they are
   not all fixed text. LaTeX runs inside the plugin, no program at all.
-- **Sends:** no network request of texel's own. typst downloads a package
+- **Sends:** no network request of mathterm's own. typst downloads a package
   from the typst registry when a block imports one (`@preview/...`); turn
   `typstPackages` off to stop that. A block's `copy` control puts its source
   on your clipboard, as `/copy` does, only when you press it.
 - **Hooks:**
   - `ui.render`: redraws replies and your prompts, with a block's controls
-    on hover, and adds texel's label to the footer's modes.
+    on hover, and adds mathterm's label to the footer's modes.
   - `prompt.compose`: adds one short section to the system prompt (the note
     above, which `promptNote` turns off); it changes nothing else there.
-  - `session.start` and `command.run`: register and answer `/texel`; any
+  - `session.start` and `command.run`: register and answer `/mathterm`; any
     other command passes by untouched.
 
   It keeps which way messages are shown, and each block's zoom, as session
@@ -239,7 +239,7 @@ npm run smoke -- --packages   # the same, with the typst blocks that import pack
 npm run build:vendor          # rebuild the bundled MathJax and fflate (the plugin's vendor folders)
 npm run check:vendor          # the same, failing if the committed bundle differs
 claude plugin validate .      # marketplace, manifest and hooks
-claude --plugin-dir plugin    # a session with this checkout's texel, reloaded on edit
+claude --plugin-dir plugin    # a session with this checkout's mathterm, reloaded on edit
 ```
 
 ## License

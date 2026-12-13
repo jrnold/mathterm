@@ -1,16 +1,16 @@
-// What texel tells the model, as a section of the system prompt: that this
+// What mathterm tells the model, as a section of the system prompt: that this
 // terminal typesets math, and typst blocks only where typst is there to
 // render them, diagrams from packages only where they may be imported.
-// Pure: what texel can draw with, the section's text out.
+// Pure: what mathterm can draw with, the section's text out.
 
 import type { Theme } from './look'
 
 /** The section's id: a plugin's own is `<plugin>:<name>`. */
-export const PROMPT_SECTION = 'texel:math'
+export const PROMPT_SECTION = 'mathterm:math'
 
 export function noteText({ typst, packages, theme }: { typst: boolean; packages: boolean; theme: Theme }) {
   const lines = [
-    'This terminal typesets LaTeX math in your replies (the texel plugin).',
+    'This terminal typesets LaTeX math in your replies (the mathterm plugin).',
     'Write inline math as \\( ... \\) and display math as \\[ ... \\] on lines of their own; $ ... $ and $$ ... $$ also work.',
     'Use math where it makes an explanation clearer, as you would in a written answer.',
   ]

@@ -4,7 +4,7 @@ import { cliCompiler, type Run } from './cli'
 import { Limiter } from './limit'
 import type { Program } from './program'
 
-const block: Program = { source: '#import "/texel.typ": *\n#typst-block[\nhi\n]\n', inputs: { foreground: 'e6e6e6', 'max-columns': '80' }, ppi: 223.5 }
+const block: Program = { source: '#import "/mathterm.typ": *\n#typst-block[\nhi\n]\n', inputs: { foreground: 'e6e6e6', 'max-columns': '80' }, ppi: 223.5 }
 
 function compiler(answer: { exitCode: number; stderr?: string }) {
   const runs: { argv: string[]; stdin: string }[] = []
@@ -39,6 +39,6 @@ describe('cliCompiler', () => {
   })
 
   test('its id names everything of its own that changes its output; the ppi is the program\'s', () => {
-    expect(compiler({ exitCode: 0 }).typst.id).toBe('typst-cli 0.15.1 texel.typ abc')
+    expect(compiler({ exitCode: 0 }).typst.id).toBe('typst-cli 0.15.1 mathterm.typ abc')
   })
 })

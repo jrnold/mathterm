@@ -1,5 +1,5 @@
 // One message (a transcript row), drawn from its layout (layout/message.ts):
-// the engine's Markdown for plain prose and for source, texel's own lines
+// the engine's Markdown for plain prose and for source, mathterm's own lines
 // for prose with inline math, and pictures for blocks, centred. A block with
 // a handle gets its controls, over the right end of its first row while the
 // pointer is on it, picture or source.
@@ -34,7 +34,7 @@ type Showing = 'picture' | 'source' | 'fallback'
 // copy on all. `at` tells apart two drawings of one block in a message.
 function controlBar(ui: Ui, block: BlockHandle, showing: Showing, controls: BlockControls, at: number): RenderElement {
   const { Box, Button, Text } = ui
-  const id = `texel:${block.key}:${at}`
+  const id = `mathterm:${block.key}:${at}`
   const zoomable = block.zoomable && showing === 'picture'
   const buttons = [
     ...(zoomable
@@ -59,7 +59,7 @@ function controlBar(ui: Ui, block: BlockHandle, showing: Showing, controls: Bloc
 // shown while the pointer is on it: nothing moves when they appear.
 function withControls(ui: Ui, body: RenderElement, block: BlockHandle, showing: Showing, controls: BlockControls, at: number) {
   return (
-    <ui.Box key={`texel:${block.key}:${at}:row`} flexDirection="column" width="100%">
+    <ui.Box key={`mathterm:${block.key}:${at}:row`} flexDirection="column" width="100%">
       {body}
       <ui.Box position="absolute" top={0} right={0} display="none" hover={{ display: 'flex' }}>
         {controlBar(ui, block, showing, controls, at)}

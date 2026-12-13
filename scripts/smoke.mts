@@ -1,8 +1,8 @@
-// Runs both backends for real, with the inputs texel produces: MathJax on
+// Runs both backends for real, with the inputs mathterm produces: MathJax on
 // LaTeX (inline, display, an error), its drawing and rasteriser against
 // resvg as a reference over a corpus of formulas, and the typst command line
 // on typst blocks. `claude plugin test` runs no processes, so this is where
-// typst and texel.typ meet. Exits non-zero on any failure.
+// typst and mathterm.typ meet. Exits non-zero on any failure.
 //
 //   npm run smoke
 
@@ -61,7 +61,7 @@ check('mathjax error is reported', await math.ink('\\frac{a}{'), true)
 // Drawing and rasteriser against resvg, on the same MathJax SVG at the same
 // size, pixel for pixel over the viewBox. MathJax's stylesheet goes in with
 // the SVG, as a page would carry it, so resvg draws the table rules as a
-// browser does. Backgrounds come out of the reference, as texel leaves them
+// browser does. Backgrounds come out of the reference, as mathterm leaves them
 // out. resvg shades by 4x4 supersampling, in 16 steps of coverage, so every
 // edge pixel may differ by up to 8, and a small formula is mostly edges: the
 // mean stays low but not near 0. A real fault (a shifted edge, a lost curve,
@@ -184,7 +184,7 @@ const version = /typst (\S+)/.exec(spawnSync('typst', ['--version'], { encoding:
 if (!version) {
   console.log('skip typst blocks: typst not found')
 } else {
-  const libraryHash = await hash(readFileSync(join(lib, 'texel.typ'), 'utf8'))
+  const libraryHash = await hash(readFileSync(join(lib, 'mathterm.typ'), 'utf8'))
   // The backend at a scale: 1 sets a block's text at the terminal's size.
   const typstAt = (scale: number) => createTypstBackend({
     io: {
@@ -204,7 +204,7 @@ if (!version) {
     }),
     cache: new TypstCache(),
     // A fresh folder: every run happens, none is served from an earlier one.
-    cacheDir: mkdtempSync(join(tmpdir(), 'texel-smoke-')),
+    cacheDir: mkdtempSync(join(tmpdir(), 'mathterm-smoke-')),
     style: { grid, color: 'e6e6e6', scale },
     allowPackages: true,
   })
@@ -278,7 +278,7 @@ if (!tools.tex) {
     },
     readBase64: async path => readFileSync(path).toString('base64'),
     cache: new TexCache(),
-    cacheDir: mkdtempSync(join(tmpdir(), 'texel-tex-smoke-')),
+    cacheDir: mkdtempSync(join(tmpdir(), 'mathterm-tex-smoke-')),
     grid,
     document: { packages: tools.tex.packages, definitions: ['\\newcommand{\\Expect}{\\mathbb{E}}'], color: 'b3bd5a' },
   })

@@ -21,7 +21,7 @@ type Run = (argv: string[], stdin?: string) => RunResult | Promise<RunResult>
 
 type Machine = { terminal?: string; tmux?: string; typst?: string }
 
-// Ghostty on a Mac with typst 0.15: a machine texel draws on, typst blocks included.
+// Ghostty on a Mac with typst 0.15: a machine mathterm draws on, typst blocks included.
 const GHOSTTY: Machine = { terminal: 'ghostty', typst: 'typst 0.15.1 (test)' }
 
 type World = {
@@ -34,14 +34,14 @@ type World = {
   files?: Record<string, string>
   /** A whole PNG, base64, for every picture read: what LaTeX's pictures are read as. */
   picture?: string
-  /** The engine's own drawing shows the message's text, as texel handed it on. */
+  /** The engine's own drawing shows the message's text, as mathterm handed it on. */
   echo?: boolean
   /** Links, by path: where each really leads. Every other path is where it says. */
   links?: Record<string, string>
 }
 
 /**
- * The host beneath the plugin: a machine (by default one texel draws on), an
+ * The host beneath the plugin: a machine (by default one mathterm draws on), an
  * empty cache, a typst that always succeeds drawing `png`-sized pictures, and
  * an optional macros file. Returns each `typst compile` argv, and `show`,
  * which mounts a message and lets work started in the background finish
@@ -78,13 +78,13 @@ function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme =
     reads.push(path)
     if (Object.hasOwn(files, path)) return { value: files[path] } as never
     if (path.endsWith('macros.tex')) return (macros === undefined ? { deny: 'no macros file' } : { value: macros }) as never
-    if (path.endsWith('texel.typ')) return { value: '// texel' } as never
+    if (path.endsWith('mathterm.typ')) return { value: '// mathterm' } as never
     return { value: { base64: picture ?? fakePng(...png) } } as never
   })
 
   async function show($: Engine, text: string, { prompt = false, columns = 100 } = {}) {
     const drawing = await $.ui.mount({
-      plugin: 'texel',
+      plugin: 'mathterm',
       surface: 'terminal',
       component: prompt ? 'UserMessage' : 'AssistantMessage',
       props: (prompt ? { text, origin: { kind: 'composer' }, isExpanded: false } : { text, isFirstOfReply: true }) as never,
@@ -132,9 +132,9 @@ function inkColour({ source }: ImageProps) {
   return [...bytes.subarray(at * 4, at * 4 + 3)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
-// `/texel` typed by the person, with what follows the name.
-const texel = ($: Engine, args = '') =>
-  $.command.run({ command: 'texel', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as never)
+// `/mathterm` typed by the person, with what follows the name.
+const mathterm = ($: Engine, args = '') =>
+  $.command.run({ command: 'mathterm', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as never)
 
 // The system prompt as it would be composed for a terminal session.
 const composed = ($: Engine) =>
@@ -299,25 +299,25 @@ test('with typstPackages off, a typst block importing a package shows its source
   expect(compiles).toHaveLength(0)
 })
 
-test('/texel source shows every message as its source, and again renders', { timeoutMs: 15000 }, async ($, on) => {
+test('/mathterm source shows every message as its source, and again renders', { timeoutMs: 15000 }, async ($, on) => {
   const { show } = world(on)
-  expect((await texel($, 'source')).text).toContain('showing sources')
+  expect((await mathterm($, 'source')).text).toContain('showing sources')
   expect((await (await show($, 'so \\(x\\) here')).find({ type: 'Text' }))?.text).toBe('engine')
-  await texel($, 'source')
+  await mathterm($, 'source')
   expect(images(await (await show($, 'so \\(x\\) here')).drawn())).toHaveLength(1)
 })
 
-test('/texel source where texel does not draw says why, and switches nothing', { timeoutMs: 15000 }, async ($, on) => {
+test('/mathterm source where mathterm does not draw says why, and switches nothing', { timeoutMs: 15000 }, async ($, on) => {
   world(on, { machine: { ...GHOSTTY, tmux: '/tmp/tmux-501/default' } })
-  expect((await texel($, 'source')).text).toContain('nothing to switch: texel is not drawing here (pictures do not pass through tmux)')
-  expect((await texel($)).text).toContain('not drawing here: pictures do not pass through tmux')
+  expect((await mathterm($, 'source')).text).toContain('nothing to switch: mathterm is not drawing here (pictures do not pass through tmux)')
+  expect((await mathterm($)).text).toContain('not drawing here: pictures do not pass through tmux')
 })
 
-test('/texel says what texel draws with', { timeoutMs: 15000 }, async ($, on) => {
+test('/mathterm says what mathterm draws with', { timeoutMs: 15000 }, async ($, on) => {
   world(on, { machine: { terminal: 'ghostty' } })
-  const { text } = await texel($)
-  // Claude Code names the command itself: no `texel:` of our own.
-  expect(text).not.toMatch(/^texel:/)
+  const { text } = await mathterm($)
+  // Claude Code names the command itself: no `mathterm:` of our own.
+  expect(text).not.toMatch(/^mathterm:/)
   expect(text).toContain('LaTeX math: MathJax, built in')
   expect(text).toContain('typst blocks: off, needs typst 0.15 or newer')
 })
@@ -326,7 +326,7 @@ test('the model is told about LaTeX always, and typst blocks only with typst', {
   world(on, { machine: { terminal: 'ghostty' } })
   on('prompt.compose', () => ({ sections: [] }) as never)
   const { sections } = await composed($)
-  const note = sections.find(section => section.id === 'texel:math')
+  const note = sections.find(section => section.id === 'mathterm:math')
   expect(note?.text).toContain('\\( ... \\)')
   expect(note?.text).not.toContain('```typst')
 })
@@ -334,13 +334,13 @@ test('the model is told about LaTeX always, and typst blocks only with typst', {
 test('with the note turned off, the model is told nothing', { timeoutMs: 15000, options: { promptNote: false } }, async ($, on) => {
   world(on)
   on('prompt.compose', () => ({ sections: [] }) as never)
-  expect((await composed($)).sections.find(section => section.id === 'texel:math')).toBeUndefined()
+  expect((await composed($)).sections.find(section => section.id === 'mathterm:math')).toBeUndefined()
 })
 
-test('where texel does not draw, the model is told nothing', { timeoutMs: 15000 }, async ($, on) => {
+test('where mathterm does not draw, the model is told nothing', { timeoutMs: 15000 }, async ($, on) => {
   world(on, { machine: { ...GHOSTTY, tmux: '/tmp/tmux-501/default' } })
   on('prompt.compose', () => ({ sections: [] }) as never)
-  expect((await composed($)).sections.find(section => section.id === 'texel:math')).toBeUndefined()
+  expect((await composed($)).sections.find(section => section.id === 'mathterm:math')).toBeUndefined()
 })
 
 test('a new theme is read on the next draw, and math following the text takes its colour', { timeoutMs: 15000, options: { mathColor: '' } }, async ($, on) => {
@@ -355,12 +355,12 @@ test('with typst, the model is told about typst blocks too', { timeoutMs: 15000 
   world(on)
   on('prompt.compose', () => ({ sections: [] }) as never)
   const { sections } = await composed($)
-  expect(sections.find(section => section.id === 'texel:math')?.text).toContain('```typst')
+  expect(sections.find(section => section.id === 'mathterm:math')?.text).toContain('```typst')
 })
 
 // The footer's mode labels, mounted, with the engine's `modes`.
 const modes = ($: Engine, labels: string[] = []) =>
-  $.ui.mount({ plugin: 'texel', surface: 'terminal', component: 'SessionMode', props: { modes: labels } as never, viewport: { columns: 100, rows: 40 } })
+  $.ui.mount({ plugin: 'mathterm', surface: 'terminal', component: 'SessionMode', props: { modes: labels } as never, viewport: { columns: 100, rows: 40 } })
 
 // Every Button's label in a drawn tree.
 function buttons(tree: RenderElement): string[] {
@@ -369,26 +369,26 @@ function buttons(tree: RenderElement): string[] {
   return [...own, ...(node.children ?? []).flatMap(child => (child && typeof child === 'object' ? buttons(child as RenderElement) : []))]
 }
 
-test("the footer names texel among its modes, and a click on it switches every message to its source and back", { timeoutMs: 15000 }, async ($, on) => {
+test("the footer names mathterm among its modes, and a click on it switches every message to its source and back", { timeoutMs: 15000 }, async ($, on) => {
   const { show } = world(on)
   const footer = await modes($, ['focus'])
-  expect(buttons(await footer.drawn())).toEqual(['texel: rendered'])
+  expect(buttons(await footer.drawn())).toEqual(['mathterm: rendered'])
   expect(await footer.find({ text: ' & ' })).toBeDefined()
-  await $.ui.press({ plugin: 'texel', key: 'texel:sources' })
-  expect(buttons(await footer.drawn())).toEqual(['texel: source'])
+  await $.ui.press({ plugin: 'mathterm', key: 'mathterm:sources' })
+  expect(buttons(await footer.drawn())).toEqual(['mathterm: source'])
   expect((await (await show($, 'so \\(x\\) here')).find({ type: 'Text' }))?.text).toBe('engine')
-  expect((await texel($, 'source')).text).toContain('rendering again')
-  expect(buttons(await footer.drawn())).toEqual(['texel: rendered'])
+  expect((await mathterm($, 'source')).text).toContain('rendering again')
+  expect(buttons(await footer.drawn())).toEqual(['mathterm: rendered'])
 })
 
-test('with no other modes, texel stands alone in the footer; where it does not draw, the engine has it', { timeoutMs: 15000 }, async ($, on) => {
+test('with no other modes, mathterm stands alone in the footer; where it does not draw, the engine has it', { timeoutMs: 15000 }, async ($, on) => {
   world(on)
   const footer = await modes($)
-  expect(buttons(await footer.drawn())).toEqual(['texel: rendered'])
+  expect(buttons(await footer.drawn())).toEqual(['mathterm: rendered'])
   expect(await footer.find({ text: ' & ' })).toBeUndefined()
 })
 
-test('where texel does not draw, the footer is the engine\'s', { timeoutMs: 15000 }, async ($, on) => {
+test('where mathterm does not draw, the footer is the engine\'s', { timeoutMs: 15000 }, async ($, on) => {
   world(on, { machine: { ...GHOSTTY, tmux: '/tmp/tmux-501/default' } })
   const footer = await modes($, ['focus'])
   expect(buttons(await footer.drawn())).toEqual([])
@@ -401,7 +401,7 @@ const ok = (stdout: string) => ({ exitCode: 0, stdout, stderr: '' })
 // A machine's tools, as toolsCommand reports them, and utftex drawing every formula as `drawing`.
 function tools(report: string, drawing = 'x²'): Run {
   return argv => {
-    if (argv[3] === 'texel-tools') return ok(report)
+    if (argv[3] === 'mathterm-tools') return ok(report)
     if (argv[2]?.includes('exec utftex')) return ok(`${drawing}\n`)
     return undefined
   }
@@ -433,7 +433,7 @@ test('with unicode off, utftex is never run', { timeoutMs: 15000, options: { uni
 test('display math MathJax cannot set is typeset by LaTeX in the background, and drawn when ready', { timeoutMs: 15000 }, async ($, on) => {
   const latex: string[][] = []
   const report = tools('tex\npwd:/p\npkg:amsmath\npkg:xcolor\npkg:physics\n')
-  const { show } = world(on, { picture: wholePng(60, 30), run: argv => (argv[3] === 'texel-tex' ? (latex.push(argv), ok('')) : report(argv)) })
+  const { show } = world(on, { picture: wholePng(60, 30), run: argv => (argv[3] === 'mathterm-tex' ? (latex.push(argv), ok('')) : report(argv)) })
   const drawing = await show($, '$$\\dv{f}{x}$$')
   expect(images(await drawing.drawn())).toHaveLength(1)
   expect(latex).toHaveLength(1)
@@ -441,7 +441,7 @@ test('display math MathJax cannot set is typeset by LaTeX in the background, and
 
 test('display math LaTeX rejects too shows both reasons', { timeoutMs: 15000 }, async ($, on) => {
   const report = tools('tex\npwd:/p\npkg:amsmath\n')
-  const { show } = world(on, { run: argv => (argv[3] === 'texel-tex' ? { exitCode: 1, stdout: '! Undefined control sequence.\nl.6 \\nope', stderr: '' } : report(argv)) })
+  const { show } = world(on, { run: argv => (argv[3] === 'mathterm-tex' ? { exitCode: 1, stdout: '! Undefined control sequence.\nl.6 \\nope', stderr: '' } : report(argv)) })
   const drawing = await show($, '$$\\nope{x}$$')
   expect(images(await drawing.drawn())).toHaveLength(0)
   expect(JSON.stringify(await drawing.drawn())).toContain('LaTeX: Undefined control sequence. at: \\\\nope')
@@ -450,7 +450,7 @@ test('display math LaTeX rejects too shows both reasons', { timeoutMs: 15000 }, 
 test('display math that would reach a file is never sent to LaTeX', { timeoutMs: 15000 }, async ($, on) => {
   const latex: string[][] = []
   const report = tools('tex\npwd:/p\n')
-  const { show } = world(on, { run: argv => (argv[3] === 'texel-tex' ? (latex.push(argv), ok('')) : report(argv)) })
+  const { show } = world(on, { run: argv => (argv[3] === 'mathterm-tex' ? (latex.push(argv), ok('')) : report(argv)) })
   const drawing = await show($, '$$\\input{/etc/passwd}$$')
   expect(images(await drawing.drawn())).toHaveLength(0)
   expect(latex).toHaveLength(0)
@@ -467,7 +467,7 @@ test('a formula that fails is shown in Unicode, with why', { timeoutMs: 15000, o
 test("a project's macros apply to its math", { timeoutMs: 15000, options: { projectMacros: 'notation.tex' } }, async ($, on) => {
   const { show } = world(on, { run: tools('pwd:/proj/sub\nroot:/proj\n'), files: { '/proj/notation.tex': '\\documentclass{article}\n\\newcommand{\\Var}{\\operatorname{Var}}' } })
   expect(images(await (await show($, 'so $\\Var(x)$ here')).drawn())).toHaveLength(1)
-  expect((await texel($)).text).toContain('project macros: 1 definitions from /proj/notation.tex')
+  expect((await mathterm($)).text).toContain('project macros: 1 definitions from /proj/notation.tex')
 })
 
 test("a project's macro file that links out of the project is not read", { timeoutMs: 15000, options: { projectMacros: 'notation.tex' } }, async ($, on) => {
@@ -476,13 +476,13 @@ test("a project's macro file that links out of the project is not read", { timeo
     files: { '/proj/notation.tex': '\\newcommand{\\Var}{\\operatorname{Var}}' },
     links: { '/proj/notation.tex': '/Users/test/.secrets/notation.tex' },
   })
-  expect((await texel($)).text).toContain('project macros: none found')
+  expect((await mathterm($)).text).toContain('project macros: none found')
   expect(reads).not.toContain('/proj/notation.tex')
 })
 
-test('/texel says what draws display math MathJax cannot, and whether Unicode is on', { timeoutMs: 15000 }, async ($, on) => {
+test('/mathterm says what draws display math MathJax cannot, and whether Unicode is on', { timeoutMs: 15000 }, async ($, on) => {
   world(on, { run: tools('tex\nutftex\npwd:/p\npkg:amsmath\npkg:physics\n') })
-  const { text } = await texel($)
+  const { text } = await mathterm($)
   expect(text).toContain('display math MathJax cannot set: latex + dvipng, with amsmath, physics')
   expect(text).toContain('Unicode math: utftex, for formulas that fail')
 })
@@ -495,7 +495,7 @@ test('utftex bounds concurrent runs in a plain terminal and renders all formulas
     machine: PLAIN_TERMINAL,
     echo: true,
     run: async (argv, stdin) => {
-      if (argv[3] === 'texel-tools') return ok('utftex\npwd:/p\n')
+      if (argv[3] === 'mathterm-tools') return ok('utftex\npwd:/p\n')
       if (!argv[2]?.includes('exec utftex')) return undefined
       calls++
       inFlight++

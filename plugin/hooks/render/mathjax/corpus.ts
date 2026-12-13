@@ -1,5 +1,5 @@
 // A formula for every kind of element and attribute MathJax draws with the
-// packages texel loads: drawing.test.ts checks each is drawn, none refused,
+// packages mathterm loads: drawing.test.ts checks each is drawn, none refused,
 // and scripts/smoke.mts checks each against resvg, pixel by pixel.
 
 export const CORPUS = [

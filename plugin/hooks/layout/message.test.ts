@@ -24,7 +24,7 @@ describe('layoutMessage', () => {
       waiting: undefined,
       broken: { error: 'error: unknown variable' },
       off: { error: 'needs typst 0.15 or newer', skipped: true },
-      empty: { error: 'error: panicked with: "the block draws nothing"\n  ┌─ texel.typ' },
+      empty: { error: 'error: panicked with: "the block draws nothing"\n  ┌─ mathterm.typ' },
     }
     const laid = await layoutMessage(renderers(async body => answers[body]), Object.keys(answers).map(block), options)
     expect(laid.map(part => (part.kind === 'source' ? part.note ?? 'source' : part.kind))).toEqual([

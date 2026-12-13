@@ -1,4 +1,4 @@
-// texel: lays a typst block out on the terminal's cell grid.
+// mathterm: lays a typst block out on the terminal's cell grid.
 //
 // The hooks module compiles one small main file per block that imports this
 // library and calls `typst-block` with the block's markup. Everything else

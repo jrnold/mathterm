@@ -8,7 +8,7 @@
 // with it), and would let a file reach further into LaTeX than a macro needs.
 
 /** The files looked for, by default, in the project's folder and at its root. */
-export const DEFAULT_MACRO_FILES = ['_macros.tex', 'macros.tex', 'preamble.tex', '.texel/macros.tex']
+export const DEFAULT_MACRO_FILES = ['_macros.tex', 'macros.tex', 'preamble.tex', '.mathterm/macros.tex']
 
 /** The definitions read: \newcommand and its kin, \DeclareMathOperator, \def and \definecolor. */
 const DEFINING = /\\(?:(?:new|renew|provide)command\*?|DeclareMathOperator\*?|def|definecolor)(?![a-zA-Z])/g

@@ -1,7 +1,7 @@
 {
-  "name": "texel-dev",
+  "name": "mathterm-dev",
   "private": true,
-  "description": "Build tooling for texel: bundles MathJax and fflate into the plugin, type-checks and tests it, runs the real-typst smoke check.",
+  "description": "Build tooling for mathterm: bundles MathJax and fflate into the plugin, type-checks and tests it, runs the real-typst smoke check.",
   "type": "module",
   "scripts": {
     "build:vendor": "tsx scripts/build-vendor.mts",

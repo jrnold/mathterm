@@ -1,8 +1,8 @@
 // The person's settings: plugin.json's `userConfig`, edited in /config and
-// stored under `pluginConfigs.texel.options`. Pure: options in, settings out,
+// stored under `pluginConfigs.mathterm.options`. Pure: options in, settings out,
 // every value held to a range that cannot break the layout.
 //
-// Claude Code fills in the manifest's defaults before texel reads them (an
+// Claude Code fills in the manifest's defaults before mathterm reads them (an
 // empty math colour, say); the fallbacks here are for a value the person
 // cleared or made invalid. An empty colour means "the text colour", by
 // design, and is what math and typst blocks default to.
@@ -87,7 +87,7 @@ function font(options: PluginOptions): TerminalFont {
   }
 }
 
-// LaTeX package names, comma- or space-separated; unset, texel's own list.
+// LaTeX package names, comma- or space-separated; unset, mathterm's own list.
 // A name is letters, digits and dashes, so none can carry more than a package.
 function packages(options: PluginOptions): string[] {
   const value = text(options, 'texPackages')

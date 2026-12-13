@@ -106,7 +106,7 @@ export function createTypstBackend({ io, compiler, cache, style, cacheDir, allow
   }
 
   // A block narrower than it was allowed was drawn at its natural size
-  // (texel.typ lays out a block that fits at its own width, a cell to spare),
+  // (mathterm.typ lays out a block that fits at its own width, a cell to spare),
   // as was one wider, a figure of fixed size, but for one the terminal's
   // width shrank, which is as wide as that.
   function noteNatural(job: TypstJob, naturalKey: string, result: Rendered | RenderFailure) {
