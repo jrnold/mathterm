@@ -1,15 +1,15 @@
 {
-  "name": "texel",
-  "description": "texel: typeset math and typst in the Claude Code terminal",
+  "name": "jrnold-texel",
+  "description": "texel (jrnold fork): typeset math and typst in the Claude Code terminal, with LaTeX fallback, Unicode math, per-term colour and project macros",
   "owner": {
-    "name": "Julius Arkenberg",
-    "email": "julius@rkenberg.de"
+    "name": "Jeff Arnold",
+    "email": "jeffrey.arnold@gmail.com"
   },
   "plugins": [
     {
       "name": "texel",
       "source": "./plugin",
-      "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal"
+      "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal, with a LaTeX fallback, Unicode math, per-term colour and project macros"
     }
   ]
 }

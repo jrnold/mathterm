@@ -1,6 +1,6 @@
 {
   "name": "texel",
-  "version": "0.1.4-jrnold.1",
+  "version": "0.1.4-jrnold.2",
   "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal, with a LaTeX fallback, Unicode math, per-term colour and project macros",
   "author": {
     "name": "Julius Arkenberg",

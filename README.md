@@ -1,17 +1,18 @@
 # texel
 
+> **This is a fork.** [jrnold/texel](https://github.com/jrnold/texel) is a fork
+> of [arki05/texel](https://github.com/arki05/texel) by Julius Arkenberg, who
+> wrote texel. This fork adds a LaTeX fallback for display math MathJax can't
+> set, Unicode math via `utftex` where pictures can't go, per-term colour, and
+> project macros; see [Fork additions](#fork-additions). Everything else is
+> upstream's work.
+
 ## Built by Claude, for Claude.
 
 Typeset math in Claude Code's terminal. texel is a Claude Code plugin that
 redraws Claude's replies, and your own prompts, with LaTeX math and typst
 blocks rendered as images, inline with the text around them. Inspired by
 [pi-math](https://github.com/Fadouse/pi-math).
-
-> **This fork** ([jrnold/texel](https://github.com/jrnold/texel)) adds four
-> things to [arki05/texel](https://github.com/arki05/texel): a LaTeX fallback
-> for display math MathJax can't set, Unicode math via `utftex` where
-> pictures can't go, per-term colour, and project macros. See
-> [Fork additions](#fork-additions).
 
 ![Claude explaining Maxwell's equations, the Gaussian integral, a matrix diagonalisation and Bayes' theorem, with the formulas, inline and on their own, and a commutative diagram typeset in the terminal](docs/screenshot.png)
 
@@ -75,11 +76,15 @@ use, and which macro files were read.
 In Claude Code:
 
 ```
-/plugin install texel --marketplace arki05/texel
+/plugin install texel --marketplace jrnold/texel
 ```
 
 Answer `y` to add the marketplace, then choose a scope. texel is active at once.
-From a shell: `claude plugin install texel --marketplace arki05/texel`.
+From a shell: `claude plugin install texel --marketplace jrnold/texel`.
+
+The marketplace is named `jrnold-texel` so it does not conflict with upstream
+`arki05/texel`; if both are installed, disable upstream's `texel` so they do
+not hook the same transcript.
 
 ## Use
 
