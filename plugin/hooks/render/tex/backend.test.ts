@@ -6,7 +6,7 @@ import type { BlockRenderer } from '../renderer'
 import { TOO_WIDE, type Rendered, type RenderFailure } from '../result'
 import { createTexBackend, TexCache, withTex, type RunResult } from './backend'
 
-const grid = { cellWidth: 7.727, cellHeight: 17, xHeight: 7.08, baseline: 13.136 }
+const grid = { cellWidth: 7.727, cellHeight: 17, xHeight: 7.08, baseline: 13.136, pxPerPt: 3 }
 const document = { packages: ['amsmath', 'xcolor'], definitions: [], color: '000000' }
 
 // A picture dvipng might have made: `width` x `height`, opaque black.

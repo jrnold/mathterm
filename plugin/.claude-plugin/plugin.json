@@ -1,6 +1,6 @@
 {
   "name": "texel",
-  "version": "0.1.4-jrnold.3",
+  "version": "0.1.4-jrnold.4",
   "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal, with a LaTeX fallback, Unicode math, per-term colour and project macros",
   "author": {
     "name": "Julius Arkenberg",
@@ -89,6 +89,12 @@
         "Monaco",
         "Custom"
       ]
+    },
+    "pixelDensity": {
+      "type": "number",
+      "title": "Picture pixel density",
+      "description": "Pixels per point math and typst pictures are drawn at. 2 (default) is sharp on Retina and on 1x monitors; 1 matches a 1x monitor exactly; 3 or more for a large font on Retina. Too high for the screen and pictures look jagged.",
+      "default": 2
     },
     "fontAspect": {
       "type": "number",

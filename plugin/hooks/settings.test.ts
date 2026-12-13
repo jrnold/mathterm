@@ -14,6 +14,7 @@ describe('readSettings', () => {
       inlineSize: 1.2,
       fit: DEFAULT_FIT,
       font: FONTS['JetBrains Mono'],
+      pixelDensity: 2,
       images: 'auto',
       typstPackages: true,
       typstMaxWidth: 120,
@@ -45,6 +46,7 @@ describe('readSettings', () => {
     const { inlineSize, fit } = readSettings({ inlineSize: 50, inlineMinScale: -1, inlineShiftUp: 'lots' })
     expect([inlineSize, fit.minScale, fit.shiftUp]).toEqual([3, 0.1, DEFAULT_FIT.shiftUp])
     expect([readSettings({ typstScale: 10 }).typstScale, readSettings({ typstScale: 0 }).typstScale, readSettings({ typstScale: 1.5 }).typstScale]).toEqual([3, 0.5, 1.5])
+    expect([readSettings({ pixelDensity: 9 }).pixelDensity, readSettings({ pixelDensity: 0 }).pixelDensity, readSettings({ pixelDensity: 3 }).pixelDensity]).toEqual([4, 1, 3])
   })
 
   test('a field cleared, or only spaces, is its default, not its least', () => {

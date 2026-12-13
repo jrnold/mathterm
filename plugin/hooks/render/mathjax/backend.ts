@@ -3,7 +3,7 @@
 // terminal's grid. Nothing to install and nothing to wait for, so it answers
 // every draw directly.
 
-import { blockCells, MIN_READABLE, PX_PER_PT, type Grid, type Ink } from '../../geometry'
+import { blockCells, MIN_READABLE, type Grid, type Ink } from '../../geometry'
 import { toBase64 } from '../base64'
 import { encodePng } from '../png'
 import type { BlockRenderer, InlineRenderer, Side } from '../renderer'
@@ -105,6 +105,7 @@ function place(raster: Inked, width: number, height: number, x: number, y: numbe
 
 export function createMathBackend(cache: MathCache, style: MathStyle): MathBackend {
   const { grid } = style
+  const { pxPerPt } = grid
   const tex = cache.tex(style.macros)
   // What results are known by besides their job: the style, but for the
   // macros, which the cache's TeX already stands for.
@@ -143,7 +144,7 @@ export function createMathBackend(cache: MathCache, style: MathStyle): MathBacke
     const points = em(scale) / 1000
     const refused = tooLarge(Math.ceil(((right - left) * points) / grid.cellWidth), Math.ceil(((bottom - top) * points) / grid.cellHeight))
     if (refused) return refused
-    const raster = rasterize(drawing, em(scale) * PX_PER_PT, rgbOf(style.color))
+    const raster = rasterize(drawing, em(scale) * pxPerPt, rgbOf(style.color))
     return raster.ink ? (raster as Inked) : { error: 'the formula draws nothing' }
   }
 
@@ -152,21 +153,21 @@ export function createMathBackend(cache: MathCache, style: MathStyle): MathBacke
   function picture(raster: Inked, { columns, rows, dy, side }: { columns: number; rows: number; dy?: number; side?: Side }): Rendered | RenderFailure {
     const refused = tooLarge(columns, rows)
     if (refused) return refused
-    const width = Math.round(columns * grid.cellWidth * PX_PER_PT)
-    const height = Math.round(rows * grid.cellHeight * PX_PER_PT)
+    const width = Math.round(columns * grid.cellWidth * pxPerPt)
+    const height = Math.round(rows * grid.cellHeight * pxPerPt)
     const { top, bottom, left, right } = raster.ink
     const slack = width - (right - left)
     const x = side === 'left' ? 0 : side === 'right' ? slack : Math.round(slack / 2)
-    const y = dy === undefined ? Math.round((height - (bottom - top)) / 2) : Math.round(dy * PX_PER_PT)
+    const y = dy === undefined ? Math.round((height - (bottom - top)) / 2) : Math.round(dy * pxPerPt)
     const pixels = place(raster, width, height, x, y)
     return { picture: { png: toBase64(encodePng(pixels, width, height)) }, columns, rows }
   }
 
   // `r`'s ink, in points at full resolution.
   const inkOf = (r: Inked): Ink => ({
-    width: (r.ink.right - r.ink.left) / PX_PER_PT,
-    above: (r.baseline - r.ink.top) / PX_PER_PT,
-    below: (r.ink.bottom - r.baseline) / PX_PER_PT,
+    width: (r.ink.right - r.ink.left) / pxPerPt,
+    above: (r.baseline - r.ink.top) / pxPerPt,
+    below: (r.ink.bottom - r.baseline) / pxPerPt,
   })
 
   return {

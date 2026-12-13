@@ -5,7 +5,7 @@ import { decodePng } from '../png'
 import type { Rendered, RenderFailure } from '../result'
 import { createMathBackend, MathCache, type MathStyle } from './backend'
 
-const style: MathStyle = { grid: { cellWidth: 7.727, cellHeight: 17, xHeight: 7.08, baseline: 13.136 }, color: 'b3bd5a', inlineSize: 1.2, macros: '' }
+const style: MathStyle = { grid: { cellWidth: 7.727, cellHeight: 17, xHeight: 7.08, baseline: 13.136, pxPerPt: 3 }, color: 'b3bd5a', inlineSize: 1.2, macros: '' }
 const backend = (overrides: Partial<MathStyle> = {}, cache = new MathCache()) => createMathBackend(cache, { ...style, ...overrides })
 
 // The RGBA bytes of a rendered picture.
@@ -65,6 +65,16 @@ describe('MathJax backend', () => {
     expect(fitted.columns).toBeLessThanOrEqual(natural.columns - 6)
     expect(fitted.rows).toBeLessThanOrEqual(natural.rows)
     expect(await backend().block(wide, Math.floor(natural.columns / 3))).toEqual({ error: expect.stringContaining('too wide') })
+  })
+
+  test('a picture has as many pixels per point as the grid asks, on the same cells', async () => {
+    const at = async (pxPerPt: number) => {
+      const drawn = await backend({ grid: { ...style.grid, pxPerPt } }).block('\\frac{a}{b}', 80)
+      return { cells: drawn && !('error' in drawn) && [drawn.columns, drawn.rows], ...pixels(drawn) }
+    }
+    const [sparse, dense] = [await at(2), await at(3)]
+    expect(sparse.cells).toEqual(dense.cells)
+    expect(sparse.height).toBe(Math.round((dense.height * 2) / 3))
   })
 
   test('a picture is a PNG, small: a display formula is a few kilobytes, not its raw pixels', async () => {

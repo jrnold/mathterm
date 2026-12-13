@@ -6,7 +6,7 @@ import { createTypstBackend, TypstCache, typstBlocks, type Io } from './backend'
 import type { Compiler } from './compiler'
 import type { TypstStyle } from './program'
 
-const style: TypstStyle = { grid: { cellWidth: 8, cellHeight: 17, xHeight: 7.15, baseline: 13.14 }, color: 'e6e6e6', scale: 1 }
+const style: TypstStyle = { grid: { cellWidth: 8, cellHeight: 17, xHeight: 7.15, baseline: 13.14, pxPerPt: 3 }, color: 'e6e6e6', scale: 1 }
 
 // A PNG's first 24 bytes, for a picture `columns` x `rows` cells: 24 px to
 // a column, 51 to a row of a cell 17pt tall and 8pt wide.

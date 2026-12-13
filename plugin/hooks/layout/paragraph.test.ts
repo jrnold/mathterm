@@ -5,7 +5,7 @@ import type { InlineRenderer } from '../render/renderer'
 import { DEFAULT_FIT } from './fit'
 import { layoutParagraph } from './paragraph'
 
-const grid = { cellWidth: 7.8, cellHeight: 17, xHeight: 7.15, baseline: 13.14 }
+const grid = { cellWidth: 7.8, cellHeight: 17, xHeight: 7.15, baseline: 13.14, pxPerPt: 3 }
 
 // MathJax as far as layout sees it: each formula's ink, and any placement drawn as asked.
 const answers = (inks: Record<string, Ink>): InlineRenderer => ({

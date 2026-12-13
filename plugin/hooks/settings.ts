@@ -12,7 +12,7 @@ import type { PluginOptions } from 'claude-code'
 import { DEFAULT_FIT, type FitOptions } from './layout/fit'
 import { macroFileNames } from './macros'
 import { TEX_PACKAGES } from './render/tex/document'
-import { FONTS, type FontName, type TerminalFont } from './geometry'
+import { DEFAULT_PX_PER_PT, FONTS, type FontName, type TerminalFont } from './geometry'
 
 export type Settings = {
   /** Ink colours, six hex digits; unset follows the theme's text colour. */
@@ -23,6 +23,8 @@ export type Settings = {
   fit: FitOptions
   /** The terminal font's proportions: a preset's, or the person's own. */
   font: TerminalFont
+  /** Pixels per point pictures are made at: about the screen's scale (1 or 2), or more for a large font on Retina. */
+  pixelDensity: number
   /** Whether to draw pictures: `auto` asks the terminal's environment. */
   images: 'auto' | 'always' | 'never'
   /** Whether a typst block may import packages, which typst downloads. */
@@ -105,6 +107,7 @@ export function readSettings(options: PluginOptions): Settings {
       shiftDown: number(options, 'inlineShiftDown', DEFAULT_FIT.shiftDown, 0, 1),
     },
     font: font(options),
+    pixelDensity: number(options, 'pixelDensity', DEFAULT_PX_PER_PT, 1, 4),
     images: choice(options, 'images', ['auto', 'always', 'never']),
     typstPackages: flag(options, 'typstPackages'),
     typstMaxWidth: Math.round(number(options, 'typstMaxWidth', 120, 20, 255)),

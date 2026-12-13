@@ -10,23 +10,29 @@ export type Grid = {
   xHeight: number
   /** How far down a row its baseline sits. */
   baseline: number
+  /** Pixels per point a picture is made at, full size: the `pixelDensity` setting. */
+  pxPerPt: number
 }
 
 /** A formula's ink at its natural size, in points: its width, and its reach above and below the baseline. */
 export type Ink = { width: number; above: number; below: number }
 
 /**
- * Pixels per point a picture is made at, full size: 216 ppi, sharp at the
- * size terminals draw cells. The terminal scales each picture to its cells.
+ * Pixels per point pictures are made at unless the person says otherwise.
+ * The terminal scales each picture to its cells, and terminals scale with a
+ * plain linear filter: shrunk by more than about 2x, it skips pixels and the
+ * ink turns jagged. At 2, a picture is about 1:1 on a Retina screen at a
+ * usual font size and shrinks 2x, cleanly, on a 1x screen; 3 would shrink 3x
+ * there.
  */
-export const PX_PER_PT = 3
+export const DEFAULT_PX_PER_PT = 2
 
 /**
  * Pixels a typst picture gives each column it covers, at any scale: about
- * what PX_PER_PT gives a cell. A block drawn larger is drawn at a higher ppi,
- * never stretched, so it is as sharp as one at the text's size.
+ * what `grid.pxPerPt` gives a cell. A block drawn larger is drawn at a higher
+ * ppi, never stretched, so it is as sharp as one at the text's size.
  */
-export const TYPST_PX_PER_COLUMN = 24
+export const typstPxPerColumn = (grid: Grid) => 8 * grid.pxPerPt
 
 /** The most cells a picture covers, each way: an Image's limit. */
 export const MAX_CELLS = 255
@@ -77,6 +83,6 @@ export type FontName = keyof typeof FONTS
 // their size, which the terminal decides.
 const CELL_HEIGHT = 17
 
-export function gridFor({ aspect, xHeight, baseline }: TerminalFont): Grid {
-  return { cellWidth: CELL_HEIGHT / aspect, cellHeight: CELL_HEIGHT, xHeight: xHeight * CELL_HEIGHT, baseline: baseline * CELL_HEIGHT }
+export function gridFor({ aspect, xHeight, baseline }: TerminalFont, pxPerPt = DEFAULT_PX_PER_PT): Grid {
+  return { cellWidth: CELL_HEIGHT / aspect, cellHeight: CELL_HEIGHT, xHeight: xHeight * CELL_HEIGHT, baseline: baseline * CELL_HEIGHT, pxPerPt }
 }

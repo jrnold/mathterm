@@ -2,7 +2,7 @@
 // as a fixed main file and the inputs it reads. Everything that varies is an
 // input; only the block's own markup is source. Pure: jobs in, programs out.
 
-import { TYPST_PX_PER_COLUMN, type Grid } from '../../geometry'
+import { typstPxPerColumn, type Grid } from '../../geometry'
 import type { TypstJob } from '../renderer'
 
 /**
@@ -24,7 +24,7 @@ const FIT = 'fit-columns'
  *
  * At `scale` (times the job's `zoom`), the block is laid out on cells `scale` times smaller, its text
  * still the terminal's size, and drawn at a ppi that gives every one of those
- * cells TYPST_PX_PER_COLUMN pixels across: put on the real cells, all of it,
+ * cells `typstPxPerColumn(grid)` pixels across: put on the real cells, all of it,
  * a diagram's lengths in cm included, is `scale` times as large, and as sharp.
  */
 export function program(job: TypstJob, { grid, color, scale }: TypstStyle): Program {
@@ -40,7 +40,7 @@ export function program(job: TypstJob, { grid, color, scale }: TypstStyle): Prog
       [WIDTH]: String(job.maxColumns),
       [FIT]: String(job.fitColumns ?? job.maxColumns),
     },
-    ppi: (TYPST_PX_PER_COLUMN / cellWidth) * 72,
+    ppi: (typstPxPerColumn(grid) / cellWidth) * 72,
   }
 }
 

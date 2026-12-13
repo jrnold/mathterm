@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
 
 import { DEFAULT_FIT, fitInline } from '../plugin/hooks/layout/fit.ts'
-import { FONTS, gridFor, TYPST_PX_PER_COLUMN, type Ink } from '../plugin/hooks/geometry.ts'
+import { FONTS, gridFor, typstPxPerColumn, type Ink } from '../plugin/hooks/geometry.ts'
 import { EXTRA_PATH, toolsCommand, toolsFrom } from '../plugin/hooks/host.ts'
 import { parse } from '../plugin/hooks/markdown/parse.ts'
 import { hash } from '../plugin/hooks/render/hash.ts'
@@ -228,7 +228,7 @@ if (!version) {
     { name: 'a cetz canvas', packages: true, typst: '#import "@preview/cetz:0.4.2"\n#cetz.canvas({ import cetz.draw: *; set-style(stroke: white); line((0, 0), (3, 1)); circle((4, 0.5), radius: 0.5) })' },
   ]
   const withPackages = process.argv.includes('--packages')
-  const pixelsPerRow = (TYPST_PX_PER_COLUMN * grid.cellHeight) / grid.cellWidth
+  const pixelsPerRow = (typstPxPerColumn(grid) * grid.cellHeight) / grid.cellWidth
   const whole = (pixels: number, perCell: number) => Math.abs(pixels / perCell - Math.round(pixels / perCell)) < 0.02
   for (const block of corpus) {
     if (block.packages && !withPackages) {
@@ -243,7 +243,7 @@ if (!version) {
         continue
       }
       const { width, height } = pngSize(readFileSync(drawn.picture.file).toString('base64'))
-      const onCells = whole(width, TYPST_PX_PER_COLUMN) && whole(height, pixelsPerRow)
+      const onCells = whole(width, typstPxPerColumn(grid)) && whole(height, pixelsPerRow)
       check(name, onCells && drawn.columns <= maxColumns && drawn.rows < 60 ? drawn : { error: `${width} x ${height} px, ${drawn.columns} x ${drawn.rows} cells` })
     }
   }

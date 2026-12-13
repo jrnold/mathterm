@@ -2,7 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { importsPackage, program, widthFree, withoutPageRules, type TypstStyle } from './program'
 
-const style: TypstStyle = { grid: { cellWidth: 8, cellHeight: 17, xHeight: 7.15, baseline: 13.14 }, color: 'e6e6e6', scale: 1 }
+const style: TypstStyle = { grid: { cellWidth: 8, cellHeight: 17, xHeight: 7.15, baseline: 13.14, pxPerPt: 3 }, color: 'e6e6e6', scale: 1 }
 const block = (maxColumns: number, typst = 'hi') => ({ typst, maxColumns })
 
 describe('program', () => {
@@ -16,7 +16,7 @@ describe('program', () => {
     expect(program({ ...block(80), fitColumns: 200 }, style).inputs).toMatchObject({ 'max-columns': '80', 'fit-columns': '200' })
   })
 
-  test('drawn at TYPST_PX_PER_COLUMN pixels to a column: 24 px over an 8pt cell is 216 ppi', () => {
+  test('drawn at 8 pixels to a column per pixel per point: 24 px over an 8pt cell is 216 ppi', () => {
     expect(program(block(80), style).ppi).toBe(216)
   })
 

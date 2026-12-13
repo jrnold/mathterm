@@ -2,7 +2,7 @@
 // typst must run and has a Compiler run it, keeps every picture on disk by
 // content hash and in a Memo, and answers from those whenever it can.
 
-import { TYPST_PX_PER_COLUMN } from '../../geometry'
+import { typstPxPerColumn } from '../../geometry'
 import { hash } from '../hash'
 import { Memo } from './memo'
 import { pngSize } from '../png'
@@ -84,15 +84,16 @@ export function createTypstBackend({ io, compiler, cache, style, cacheDir, allow
     return failure
   }
 
-  // A PNG as a picture of whole cells, at any scale TYPST_PX_PER_COLUMN
+  // A PNG as a picture of whole cells, at any scale `typstPxPerColumn`
   // pixels to a column and as many more to a row as a cell is taller than
   // wide. Shrunk to fit, one past the Image's limit would be a sliver, so
   // that is a failure instead.
   async function pictureOf(file: string): Promise<Rendered | RenderFailure> {
     const { width, height } = pngSize(await io.readBase64(file))
     const { cellWidth, cellHeight } = style.grid
-    const columns = Math.max(1, Math.round(width / TYPST_PX_PER_COLUMN))
-    const rows = Math.max(1, Math.round(height / ((TYPST_PX_PER_COLUMN * cellHeight) / cellWidth)))
+    const perColumn = typstPxPerColumn(style.grid)
+    const columns = Math.max(1, Math.round(width / perColumn))
+    const rows = Math.max(1, Math.round(height / ((perColumn * cellHeight) / cellWidth)))
     return tooLarge(columns, rows) ?? { picture: { file }, columns, rows }
   }
 

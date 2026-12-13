@@ -7,7 +7,7 @@
 // off and kpathsea's paranoid file access, in a folder of its own inside
 // texel's cache folder, its files capped in size.
 
-import { blockCells, MIN_READABLE, PX_PER_PT, type Grid } from '../../geometry'
+import { blockCells, MIN_READABLE, type Grid } from '../../geometry'
 import { EXTRA_PATH } from '../../host'
 import { toBase64 } from '../base64'
 import { hash } from '../hash'
@@ -80,8 +80,8 @@ const PARANOID = { openin_any: 'p', openout_any: 'p', shell_escape: 'f' }
 
 /** `rgba` placed in the middle of a fresh picture `columns` x `rows` cells, as a PNG. */
 function inCells(picture: Picture, grid: Grid, columns: number, rows: number): Rendered {
-  const width = Math.round(columns * grid.cellWidth * PX_PER_PT)
-  const height = Math.round(rows * grid.cellHeight * PX_PER_PT)
+  const width = Math.round(columns * grid.cellWidth * grid.pxPerPt)
+  const height = Math.round(rows * grid.cellHeight * grid.pxPerPt)
   const out = new Uint8Array(width * height * 4)
   const [x0, y0] = [Math.round((width - picture.width) / 2), Math.round((height - picture.height) / 2)]
   for (let y = 0; y < picture.height; y++) {
@@ -104,10 +104,11 @@ export type TexBackend = {
 }
 
 export function createTexBackend({ run, readBase64, cache, cacheDir, grid, document }: TexOptions): TexBackend {
+  const { pxPerPt } = grid
   // A picture at `scale`, by the document and the resolution that make it.
   async function locate(body: string, scale: number) {
     const source = texDocument(body, document)
-    const dpi = dpiFor(grid.xHeight, PX_PER_PT, scale)
+    const dpi = dpiFor(grid.xHeight, pxPerPt, scale)
     const key = await hash(JSON.stringify(['tex', source, dpi]))
     return { source, dpi, key }
   }
@@ -130,7 +131,7 @@ export function createTexBackend({ run, readBase64, cache, cacheDir, grid, docum
   }
 
   // The picture in whole cells, with room around it, as display math is.
-  const cellsOf = (picture: Picture) => blockCells(grid, picture.width / PX_PER_PT, picture.height / PX_PER_PT)
+  const cellsOf = (picture: Picture) => blockCells(grid, picture.width / pxPerPt, picture.height / pxPerPt)
 
   function placed(picture: Picture): Rendered | RenderFailure {
     const { columns, rows } = cellsOf(picture)
@@ -140,7 +141,7 @@ export function createTexBackend({ run, readBase64, cache, cacheDir, grid, docum
   // The scale `picture`, made at its natural size, must be made at to fit `maxColumns`, or why it cannot.
   function fitting(picture: Picture, maxColumns: number): number | RenderFailure {
     if (cellsOf(picture).columns <= maxColumns) return 1
-    const scale = (0.99 * (maxColumns - 1) * grid.cellWidth * PX_PER_PT) / picture.width
+    const scale = (0.99 * (maxColumns - 1) * grid.cellWidth * pxPerPt) / picture.width
     return scale < MIN_READABLE ? TOO_WIDE : scale
   }
 

@@ -235,7 +235,7 @@ async function draw($: EngineInterface, e: RenderInput<'AssistantMessage' | 'Use
   if (whyNoPictures(settings.images, known.machine)) return undefined
 
   const current = await themeOf($, known)
-  const grid = gridFor(settings.font)
+  const grid = gridFor(settings.font, settings.pixelDensity)
   const personal = await $.fs.read(`${known.machine.home}/${MACROS}`).catch(() => '')
   // The person's macros, then the project's: a project's notation holds in it.
   const macros = [personal, ...known.project.definitions].join('\n')
