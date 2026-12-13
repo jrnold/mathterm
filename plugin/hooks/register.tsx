@@ -7,7 +7,7 @@
 import { atom, memberOf, read, update, type EngineInterface, type Register, type RenderInput } from 'claude-code'
 
 import { cacheDir, EXTRA_PATH, pruneCommand, themeFrom, toolsCommand, toolsFrom, typstFrom, whyNoPictures, type Machine, type Tools, type TypstStatus } from './host'
-import { extractDefinitions, macroFiles } from './macros'
+import { extractDefinitions, isInside, macroFiles } from './macros'
 import { gridFor, type Grid } from './geometry'
 import { GUTTER, PROMPT_BACKGROUND, TEXT, type Theme } from './look'
 import { needsRender, parse, type Segment } from './markdown/parse'
@@ -79,9 +79,22 @@ const output = (run: Promise<{ stdout: string }>) =>
     () => undefined,
   )
 
-// The project's macro definitions: every file of `names` found in `folders`, nearest first.
+// Where `path` really is, links resolved, or undefined when it is not there.
+const realPath = ($: EngineInterface, path: string) =>
+  $.fs.stat(path, { resolve: true }).then(
+    stat => stat.realPath,
+    () => undefined,
+  )
+
+// The project's macro definitions: every file of `names` found in `folders`,
+// nearest first, and only where the file really is inside them.
 async function projectMacros($: EngineInterface, folders: string[], names: string[]) {
-  const found = await Promise.all(macroFiles(folders, names).map(async path => ({ path, text: await $.fs.read(path).catch(() => undefined) })))
+  const roots = (await Promise.all(folders.map(folder => realPath($, folder)))).filter((root): root is string => root !== undefined)
+  const read = async (path: string) => {
+    const real = await realPath($, path)
+    return real !== undefined && isInside(real, roots) ? $.fs.read(path).catch(() => undefined) : undefined
+  }
+  const found = await Promise.all(macroFiles(folders, names).map(async path => ({ path, text: await read(path) })))
   const files = found.filter((file): file is { path: string; text: string } => typeof file.text === 'string')
   // Farthest first, so the nearest file's definition is the last, and the one that holds.
   return { definitions: [...files].reverse().flatMap(file => extractDefinitions(file.text!)), files: files.map(file => file.path) }

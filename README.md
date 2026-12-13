@@ -50,8 +50,12 @@ blocks rendered as images, inline with the text around them. Inspired by
   when ready. A formula is refused before it reaches LaTeX if it uses a
   command that reads or writes files, runs programs, loads packages or builds
   command names (`\input`, `\write`, `\csname`, `\catcode`, `\def`, `^^`,
-  ...); LaTeX then runs with shell escape off and kpathsea's paranoid file
-  access, in texel's cache folder. Only packages `kpsewhich` finds are loaded.
+  ...), or opens an environment other than the math ones (`pmatrix`,
+  `aligned`, `cases`, ...), named as written. LaTeX then runs with shell
+  escape off and kpathsea's paranoid file access, each formula in a folder
+  of its own inside texel's cache folder, its files capped in size; a picture
+  too large to show is refused from its header before it is read. Only
+  packages `kpsewhich` finds are loaded.
 - **Unicode math.** With [utftex](https://github.com/bartp5/libtexprintf)
   installed (`brew install utftex`), a terminal that can't show pictures gets
   replies with their math written in Unicode: display math as a drawing,
@@ -67,6 +71,10 @@ blocks rendered as images, inline with the text around them. Inspired by
   the working folder and the git root (nearest wins), on top of
   `~/.config/texel/macros.tex`. Only the definitions are taken, so a full
   preamble or a Quarto file holding a `$$ \newcommand... $$` block works.
+  A file that links outside the project is not read, and the definitions
+  sent to LaTeX are held to the same filter as formulas. Claude Code runs no
+  programs for texel in a folder you haven't trusted; in one you trust but
+  didn't write, set `projectMacros` to empty to keep its files out.
 
 `/texel` reports each: which LaTeX packages were found, whether utftex is in
 use, and which macro files were read.

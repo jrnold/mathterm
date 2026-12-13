@@ -83,20 +83,25 @@ function unfilter(type: number, row: Uint8Array, prior: Uint8Array | undefined, 
   }
 }
 
+/** The most pixels readPng decodes: 64 MiB of RGBA. A PNG says its size before its data. */
+export const MAX_PNG_PIXELS = 16 * 1024 * 1024
+
 /**
  * The RGBA pixels of any non-interlaced PNG of 8 bits a channel or fewer:
  * grey, RGB, palette (with tRNS transparency), grey with alpha, RGBA. What
  * dvipng writes, which is a palette; texel's own PNGs read with decodePng.
+ * A PNG larger than `maxPixels` is refused from its header, before anything
+ * the size of its pixels is made, and its data never inflates past that size.
  */
-export function readPng(png: Uint8Array): { rgba: Uint8Array; width: number; height: number } {
+export function readPng(png: Uint8Array, maxPixels = MAX_PNG_PIXELS): { rgba: Uint8Array; width: number; height: number } {
   if (!SIGNATURE.every((b, i) => png[i] === b)) throw new Error('not a PNG')
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
   let width = 0
   let height = 0
   let depth = 8
   let colorType = 6
-  let palette = new Uint8Array()
-  let alphas = new Uint8Array()
+  let palette: Uint8Array = new Uint8Array()
+  let alphas: Uint8Array = new Uint8Array()
   const idat: Uint8Array[] = []
   for (let at = 8; at + 8 <= png.length; ) {
     const length = view.getUint32(at)
@@ -109,6 +114,8 @@ export function readPng(png: Uint8Array): { rgba: Uint8Array; width: number; hei
       colorType = data[9]!
       if (data[12]) throw new Error('interlaced PNGs are not read')
       if (depth > 8) throw new Error('16-bit PNGs are not read')
+      if (!width || !height) throw new Error('an empty PNG')
+      if (width * height > maxPixels) throw new Error(`too large to read: ${width} x ${height} pixels`)
     } else if (type === 'PLTE') palette = data
     else if (type === 'tRNS') alphas = data
     else if (type === 'IDAT') idat.push(data)
@@ -117,10 +124,12 @@ export function readPng(png: Uint8Array): { rgba: Uint8Array; width: number; hei
   }
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType as 0 | 2 | 3 | 4 | 6]
   if (!channels) throw new Error(`PNG colour type ${colorType} is not one PNG has`)
+  if (!width || !height) throw new Error('a PNG without its header')
   const joined = new Uint8Array(idat.reduce((n, d) => n + d.length, 0))
   idat.reduce((at, d) => (joined.set(d, at), at + d.length), 0)
-  const raw = unzlib(joined)
   const bytesPerRow = Math.ceil((width * channels * depth) / 8)
+  // Inflated into exactly the rows the header promises: more data is dropped, not grown into.
+  const raw = unzlib(joined, new Uint8Array(height * (bytesPerRow + 1)))
   const bpp = Math.max(1, (channels * depth) >> 3)
   const rgba = new Uint8Array(width * height * 4)
   let prior: Uint8Array | undefined

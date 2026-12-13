@@ -36,6 +36,8 @@ type World = {
   picture?: string
   /** The engine's own drawing shows the message's text, as texel handed it on. */
   echo?: boolean
+  /** Links, by path: where each really leads. Every other path is where it says. */
+  links?: Record<string, string>
 }
 
 /**
@@ -45,8 +47,9 @@ type World = {
  * which mounts a message and lets work started in the background finish
  * before the test looks.
  */
-function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme = { value: 'dark' }, files = {}, picture, echo }: World = {}) {
+function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme = { value: 'dark' }, files = {}, picture, echo, links = {} }: World = {}) {
   const compiles: string[][] = []
+  const reads: string[] = []
   const stdout = (argv: string[]) => {
     if (argv[0] === 'uname') return 'Darwin\n'
     if (argv[0] === 'defaults') return 'Dark'
@@ -66,8 +69,13 @@ function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme =
     return { value: { exitCode: 0, stdout: stdout(argv), stderr: '' } } as never
   })
   on('fs.exists', () => ({ value: false }) as never)
+  on('fs.stat', (_$, e) => {
+    const { path } = e as { path: string }
+    return { value: { kind: 'file', size: 0, mtimeMs: 0, isLink: Object.hasOwn(links, path), realPath: links[path] ?? path } } as never
+  })
   on('fs.read', (_$, e) => {
     const { path } = e as { path: string }
+    reads.push(path)
     if (Object.hasOwn(files, path)) return { value: files[path] } as never
     if (path.endsWith('macros.tex')) return (macros === undefined ? { deny: 'no macros file' } : { value: macros }) as never
     if (path.endsWith('texel.typ')) return { value: '// texel' } as never
@@ -86,7 +94,7 @@ function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme =
     return drawing
   }
 
-  return { compiles, show }
+  return { compiles, reads, show }
 }
 
 const input = (argv: string[] | undefined, name: string) => argv?.find(arg => arg.startsWith(`${name}=`))?.slice(name.length + 1)
@@ -454,6 +462,16 @@ test("a project's macros apply to its math", { timeoutMs: 15000, options: { proj
   const { show } = world(on, { run: tools('pwd:/proj/sub\nroot:/proj\n'), files: { '/proj/notation.tex': '\\documentclass{article}\n\\newcommand{\\Var}{\\operatorname{Var}}' } })
   expect(images(await (await show($, 'so $\\Var(x)$ here')).drawn())).toHaveLength(1)
   expect((await texel($)).text).toContain('project macros: 1 definitions from /proj/notation.tex')
+})
+
+test("a project's macro file that links out of the project is not read", { timeoutMs: 15000, options: { projectMacros: 'notation.tex' } }, async ($, on) => {
+  const { reads } = world(on, {
+    run: tools('pwd:/proj\n'),
+    files: { '/proj/notation.tex': '\\newcommand{\\Var}{\\operatorname{Var}}' },
+    links: { '/proj/notation.tex': '/Users/test/.secrets/notation.tex' },
+  })
+  expect((await texel($)).text).toContain('project macros: none found')
+  expect(reads).not.toContain('/proj/notation.tex')
 })
 
 test('/texel says what draws display math MathJax cannot, and whether Unicode is on', { timeoutMs: 15000 }, async ($, on) => {

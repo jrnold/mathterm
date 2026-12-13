@@ -113,3 +113,12 @@ export function macroFiles(folders: readonly string[], names: readonly string[])
   for (const folder of folders) for (const name of names) seen.add(`${folder.replace(/\/+$/, '')}/${name}`)
   return [...seen]
 }
+
+/**
+ * Whether `path`, a file's real path (links resolved), lies inside one of
+ * `folders`, theirs resolved too: a macro file linked from outside the
+ * project (into a home folder's secrets) is not the project's.
+ */
+export function isInside(path: string, folders: readonly string[]): boolean {
+  return folders.some(folder => path.startsWith(`${folder.replace(/\/+$/, '')}/`))
+}

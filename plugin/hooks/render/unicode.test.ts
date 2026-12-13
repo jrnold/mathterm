@@ -12,6 +12,11 @@ const DRAWINGS: Record<string, string> = {
   '\\sum_{i=1}^n i': ' n\n ⎲\n ⎳ i\ni=1',
 }
 
+// Lets work already under way, which waits on nothing but promises, run to its end.
+async function drained() {
+  for (let i = 0; i < 50; i++) await Promise.resolve()
+}
+
 function settledUtf(map: Record<string, string | undefined>): UtfBackend {
   return {
     ready: tex => ({ drawing: map[tex] }),
@@ -50,8 +55,7 @@ describe('unicodeMessage', () => {
     let redraws = 0
     const segments = parse('Let $x^2$ and \\(\\alpha\\) be.')
     expect(unicodeMessage(segments, utf, () => redraws++)).toBeUndefined()
-    await Promise.resolve()
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await drained()
     expect(redraws).toBe(1)
     expect(unicodeMessage(segments, utf, () => redraws++)).toBe('Let x² and α be.')
     expect(redraws).toBe(1)
@@ -92,7 +96,8 @@ describe('createUtfBackend', () => {
       async tex => {
         inFlight++
         peak = Math.max(peak, inFlight)
-        await new Promise(resolve => setTimeout(resolve, 10))
+        // Held over a few turns of the event loop, so the others start meanwhile if they may.
+        for (let i = 0; i < 5; i++) await Promise.resolve()
         inFlight--
         return { exitCode: 0, stdout: `${tex}\n` }
       },
@@ -117,7 +122,7 @@ describe('withUnicode', () => {
     let redraws = 0
     const failing = withUnicode(async () => ({ error: 'Undefined control sequence' }), utf, () => redraws++)
     expect(await failing('\\frac{a}{b}', 80)).toEqual({ error: 'Undefined control sequence' })
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await drained()
     expect(redraws).toBe(1)
     expect(await failing('\\frac{a}{b}', 80)).toEqual({ error: 'Undefined control sequence', drawing: 'a\n─\nb' })
   })

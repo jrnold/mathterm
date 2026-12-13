@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { DEFAULT_MACRO_FILES, extractDefinitions, macroFileNames, macroFiles } from './macros'
+import { DEFAULT_MACRO_FILES, extractDefinitions, isInside, macroFileNames, macroFiles } from './macros'
 
 describe('extractDefinitions', () => {
   test('definitions are taken out of a preamble, and nothing else', () => {
@@ -62,5 +62,15 @@ describe('macro files', () => {
   test('each name in the working folder, then at the root, nearest first, each once', () => {
     expect(macroFiles(['/p/sub', '/p'], ['a.tex', 'b.tex'])).toEqual(['/p/sub/a.tex', '/p/sub/b.tex', '/p/a.tex', '/p/b.tex'])
     expect(macroFiles(['/p/', '/p'], ['a.tex'])).toEqual(['/p/a.tex'])
+  })
+})
+
+describe('isInside', () => {
+  test('a file is inside a folder when its real path is under it, not beside it', () => {
+    expect(isInside('/p/sub/a.tex', ['/p/sub', '/p'])).toBe(true)
+    expect(isInside('/p/a.tex', ['/p/'])).toBe(true)
+    expect(isInside('/pq/a.tex', ['/p'])).toBe(false)
+    expect(isInside('/Users/x/.ssh/a.tex', ['/p'])).toBe(false)
+    expect(isInside('/p/a.tex', [])).toBe(false)
   })
 })

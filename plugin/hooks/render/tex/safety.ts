@@ -34,13 +34,44 @@ const FORBIDDEN = [
 
 const FORBIDDEN_COMMAND = new RegExp(String.raw`\\(${FORBIDDEN.join('|')})(?![a-zA-Z])`)
 
+/**
+ * The environments a formula may open, each also starred: amsmath's and
+ * mathtools' display and matrix environments, cases, arrays. Any other is
+ * refused: an environment is a command looked up by name, so \begin{x} is
+ * how a forbidden one (filecontents, which writes a file) would be reached.
+ */
+const ENVIRONMENTS = new Set([
+  'equation', 'align', 'alignat', 'flalign', 'gather', 'multline', 'eqnarray', 'subequations',
+  'split', 'aligned', 'alignedat', 'gathered', 'lgathered', 'rgathered', 'multlined',
+  'cases', 'dcases', 'rcases', 'drcases',
+  'matrix', 'pmatrix', 'bmatrix', 'Bmatrix', 'vmatrix', 'Vmatrix',
+  'smallmatrix', 'psmallmatrix', 'bsmallmatrix', 'Bsmallmatrix', 'vsmallmatrix', 'Vsmallmatrix',
+  'array', 'subarray', 'tabular', 'CD',
+])
+
+// \begin or \end, and the name written after it, if it is written as {name}.
+const ENVIRONMENT_USE = /\\(begin|end)(?![a-zA-Z])(?:\s*\{\s*([a-zA-Z]+)\*?\s*\})?/g
+
+// Why the environments `tex` opens and closes are not all ones a formula
+// may: a name not written out (\begin\x, \begin{#1}), which a macro could
+// spell as any, or one not on the list.
+function unsafeEnvironment(tex: string): string | undefined {
+  for (const [use, command, name] of tex.matchAll(ENVIRONMENT_USE)) {
+    if (name === undefined) return command === 'end' ? 'it uses \\end outside an environment' : `it uses \\${command} without an environment's name`
+    if (name === 'document') return 'it begins or ends a document'
+    if (!ENVIRONMENTS.has(name)) return `it uses ${use.replace(/\s+/g, '')}, an environment texel never sends to LaTeX`
+  }
+  return undefined
+}
+
 /** The most of a formula sent to LaTeX: past it, a reply is not a formula. */
 export const MAX_TEX = 8000
 
 /**
  * Why `tex` must not be compiled, if it must not: a forbidden command, a
  * name with `@` in it (LaTeX's internals), `^^` (a character spelled by its
- * code, which can spell any command), the primitive \end, or \begin{document}.
+ * code, which can spell any command), or an environment not on the list
+ * (the primitive \end and \begin{document} among them).
  */
 export function unsafe(tex: string): string | undefined {
   if (tex.length > MAX_TEX) return `longer than ${MAX_TEX} characters`
@@ -50,9 +81,7 @@ export function unsafe(tex: string): string | undefined {
   if (internal) return `it uses ${internal[0]}, one of LaTeX's internals`
   if (tex.includes('^^')) return 'it spells a character with ^^'
   // \end ends an environment, written \end{name}; bare, it is the primitive that stops TeX.
-  if (/\\end(?![a-zA-Z])(?!\s*\{)/.test(tex)) return 'it uses \\end outside an environment'
-  if (/\\(?:begin|end)\s*\{\s*document\s*\}/.test(tex)) return 'it begins or ends a document'
-  return undefined
+  return unsafeEnvironment(tex)
 }
 
 /**

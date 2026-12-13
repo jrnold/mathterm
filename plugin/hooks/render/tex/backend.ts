@@ -4,7 +4,8 @@
 // picture is made in the background and the message drawn again when it is.
 //
 // Every formula is held to safety.ts first, and latex runs with shell escape
-// off and kpathsea's paranoid file access, in texel's cache folder.
+// off and kpathsea's paranoid file access, in a folder of its own inside
+// texel's cache folder, its files capped in size.
 
 import { blockCells, MIN_READABLE, PX_PER_PT, type Grid } from '../../geometry'
 import { EXTRA_PATH } from '../../host'
@@ -46,24 +47,31 @@ export type TexOptions = {
 }
 
 // Compiles the document on stdin in the cache folder `$2` at `$3` dpi into
-// `$1.png`, unless a session already made it. The work is done under a name
-// of this process's own and the picture moved into place whole, so two
-// sessions never write into one another's files. On failure, the log goes
-// to stdout for its complaint. Every file but the picture is removed.
+// `$1.png`, unless a session already made it. The work is done in a folder
+// of this process's own, which kpathsea's paranoid setting keeps latex
+// inside (no `..`, no absolute paths), so a job can neither touch another's
+// files nor the pictures already made; the picture is moved into place
+// whole. Every file a job writes is capped at FILE_BLOCKS 512-byte blocks.
+// On failure, the log goes to stdout for its complaint. The job's folder is
+// removed.
+const FILE_BLOCKS = 40960
 const COMPILE = String.raw`
 set -u
 PATH="$PATH:${EXTRA_PATH}"
 cd "$2" || exit 3
 key="$1"; dpi="$3"; job="$1.$$"
 [ -s "$key.png" ] && exit 0
-trap 'rm -f "$job.tex" "$job.aux" "$job.log" "$job.dvi" "$job.png"' EXIT
-cat > "$job.tex"
-if ! latex -no-shell-escape -interaction=nonstopmode -halt-on-error "$job.tex" > /dev/null 2>&1; then
-  cat "$job.log" 2>/dev/null
+ulimit -f ${FILE_BLOCKS} 2>/dev/null
+mkdir "$job" || exit 3
+trap 'rm -rf "$job"' EXIT
+cd "$job" || exit 3
+cat > job.tex
+if ! latex -no-shell-escape -interaction=nonstopmode -halt-on-error job.tex > /dev/null 2>&1; then
+  cat job.log 2>/dev/null
   exit 1
 fi
-dvipng -q -T tight -D "$dpi" -bg Transparent -o "$job.png" "$job.dvi" > /dev/null 2>&1 || exit 2
-mv -f "$job.png" "$key.png"
+dvipng -q -T tight -D "$dpi" -bg Transparent -o job.png job.dvi > /dev/null 2>&1 || exit 2
+mv -f job.png "../$key.png"
 `
 
 // kpathsea's paranoid setting: no reading or writing dotfiles, files above
@@ -112,8 +120,12 @@ export function createTexBackend({ run, readBase64, cache, cacheDir, grid, docum
       const result = await cache.slots.run(() => run(['/bin/sh', '-c', COMPILE, 'texel-tex', key, cacheDir, String(dpi)], source, PARANOID))
       if (result.exitCode === 1) return { error: `LaTeX: ${complaint(result.stdout)}` }
       if (result.exitCode !== 0) return { error: `LaTeX could not be run (exit ${result.exitCode})` }
-      const bytes = Uint8Array.from(atob(await readBase64(`${cacheDir}/${key}.png`)), c => c.charCodeAt(0))
-      return readPng(bytes)
+      try {
+        const bytes = Uint8Array.from(atob(await readBase64(`${cacheDir}/${key}.png`)), c => c.charCodeAt(0))
+        return readPng(bytes)
+      } catch (error) {
+        return { error: `LaTeX's picture could not be read: ${error instanceof Error ? error.message : String(error)}` }
+      }
     })
   }
 

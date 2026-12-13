@@ -31,7 +31,45 @@ function texWith(answer: (argv: string[]) => RunResult, size: [number, number] =
 
 const ok = () => ({ exitCode: 0, stdout: '', stderr: '' })
 
+// `png` with the size its header gives rewritten: the pixels it holds stay as they were.
+function sized(png: Uint8Array, width: number, height: number) {
+  const out = png.slice()
+  const view = new DataView(out.buffer)
+  view.setUint32(16, width)
+  view.setUint32(20, height)
+  return out
+}
+
+// Lets work already under way, which waits on nothing but promises, run to its end.
+async function drained() {
+  for (let i = 0; i < 50; i++) await Promise.resolve()
+}
+
 describe('TeX backend', () => {
+  test('a picture that cannot be read, or too large to, is a failure, not a throw', async () => {
+    const huge = createTexBackend({
+      run: async () => ok(),
+      readBase64: async () => toBase64(sized(encodePng(new Uint8Array(4), 1, 1), 100_000, 100_000)),
+      cache: new TexCache(),
+      cacheDir: '/cache',
+      grid,
+      document,
+    })
+    expect(await huge.render('\\dv{f}{x}', 100)).toEqual({ error: expect.stringContaining('too large to read: 100000 x 100000 pixels') })
+    const garbled = createTexBackend({ run: async () => ok(), readBase64: async () => 'AAAA', cache: new TexCache(), cacheDir: '/cache', grid, document })
+    expect(await garbled.render('\\dv{f}{x}', 100)).toEqual({ error: expect.stringContaining('not a PNG') })
+  })
+
+  test('latex works in a folder of its own, its files capped in size', async () => {
+    const { backend, runs } = texWith(ok)
+    await backend.render('\\dv{f}{x}', 100)
+    const script = runs[0]!.argv[2]!
+    expect(script).toContain('mkdir "$job"')
+    expect(script).toContain('cd "$job"')
+    expect(script).toMatch(/ulimit -f \d+/)
+    expect(script).toContain('mv -f job.png "../$key.png"')
+  })
+
   test('a formula is compiled once, paranoid, and placed in whole cells', async () => {
     const { backend, runs } = texWith(ok)
     const drawn = (await backend.render('\\dv{f}{x}', 100)) as Rendered
@@ -86,7 +124,9 @@ describe('withTex', () => {
     let redrawn = 0
     const blocks = withTex(failing('Undefined control sequence \\dv'), backend, () => redrawn++)
     expect(await blocks('\\dv{f}{x}', 100)).toBeUndefined()
-    await new Promise(resolve => setTimeout(resolve, 0))
+    // The compile under way, shared by the cache; then the redraw it calls.
+    await backend.render('\\dv{f}{x}', 100)
+    await drained()
     expect(redrawn).toBe(1)
     expect(await blocks('\\dv{f}{x}', 100)).toMatchObject({ columns: expect.any(Number) })
   })

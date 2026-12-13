@@ -733,8 +733,8 @@ try {
 function zlib(data) {
   return zlibSync(data, { level: 6 });
 }
-function unzlib(data) {
-  return unzlibSync(data);
+function unzlib(data, out) {
+  return out ? unzlibSync(data, { out }) : unzlibSync(data);
 }
 export {
   unzlib,

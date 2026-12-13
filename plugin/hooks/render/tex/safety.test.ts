@@ -31,6 +31,18 @@ describe('unsafe', () => {
     expect(unsafe('\\end{document}')).toMatch(/document/)
   })
 
+  test('only the listed math environments may be opened, each named as written', () => {
+    for (const tex of ['\\begin{pmatrix*} a \\end{pmatrix*}', '\\begin{cases} a & b \\end{cases}', '\\begin{align*} a &= b \\end{align*}', '\\begin{array}{cc} a & b \\end{array}'])
+      expect(unsafe(tex)).toBeUndefined()
+    // filecontents writes a file; reached as an environment, not as \\filecontents.
+    expect(unsafe('\\begin{filecontents*}{x.tex} y \\end{filecontents*}')).toMatch(/filecontents/)
+    expect(unsafe('\\begin{lrbox} x \\end{lrbox}')).toMatch(/never sends/)
+    // A name a macro supplies could be any environment.
+    expect(unsafe('\\newcommand\\x{filecontents}\\begin\\x{y} z')).toMatch(/without an environment's name/)
+    expect(unsafeDefinition('\\newcommand\\b[1]{\\begin{#1}}')).toMatch(/without an environment's name/)
+    expect(unsafeDefinition('\\newcommand\\b{\\begin}')).toMatch(/without an environment's name/)
+  })
+
   test('a command that only starts like a forbidden one is fine', () => {
     expect(unsafe('\\inputs \\defn \\letter \\reader')).toBeUndefined()
   })
