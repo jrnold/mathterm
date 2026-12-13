@@ -3,9 +3,9 @@
 > **This is a fork.** [jrnold/texel](https://github.com/jrnold/texel) is a fork
 > of [arki05/texel](https://github.com/arki05/texel) by Julius Arkenberg, who
 > wrote texel. This fork adds a LaTeX fallback for display math MathJax can't
-> set, Unicode math via `utftex` where pictures can't go, per-term colour, and
-> project macros; see [Fork additions](#fork-additions). Everything else is
-> upstream's work.
+> set, Unicode math via `utftex` where pictures can't go, per-term colour,
+> project macros, and math in the text colour by default; see
+> [Fork additions](#fork-additions). Everything else is upstream's work.
 
 ## Built by Claude, for Claude.
 
@@ -62,6 +62,9 @@ blocks rendered as images, inline with the text around them. Inspired by
   inline math on its line. In terminals that do show pictures, a formula
   that fails everywhere is shown as its Unicode drawing above the reason.
   utftex is run as a program, not bundled, so the plugin stays MIT.
+- **Math in the text colour.** Math follows the theme's text colour by
+  default, light or dark, as typst blocks do; upstream draws it in
+  `#b3bd5a`. Set `mathColor` for a colour of your own.
 - **Per-term colour.** `\color` and `\textcolor` colour their own terms;
   the rest stays in the math colour. xcolor's `HTML` model works too
   (`\definecolor{ct-blue}{HTML}{0072B2}`), as written by `colorterms.sty`.
@@ -121,7 +124,7 @@ All in `/config`, under texel.
 | Setting | Default | |
 |---|---|---|
 | `promptNote` | on | Tell Claude this terminal typesets math. |
-| `mathColor` | `#b3bd5a` | Colour of LaTeX math; empty follows the text colour. |
+| `mathColor` | empty | Colour of LaTeX math, as hex (`#b3bd5a`); empty follows the text colour. |
 | `typstColor` | empty | Colour of typst blocks' text; empty follows the text colour. |
 | `typstPackages` | on | Let typst blocks import packages (typst downloads them). Off: such a block shows its source; best effort, as an import whose path is held in a variable is not caught. |
 | `typstMaxWidth` | 120 | The widest a typst block is laid out, in columns: a wider terminal centres it, a narrower one fits it. |

@@ -1,6 +1,6 @@
 {
   "name": "texel",
-  "version": "0.1.4-jrnold.2",
+  "version": "0.1.4-jrnold.3",
   "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal, with a LaTeX fallback, Unicode math, per-term colour and project macros",
   "author": {
     "name": "Julius Arkenberg",
@@ -21,7 +21,7 @@
       "type": "string",
       "title": "Math colour",
       "description": "Colour of LaTeX math, inline and display, as hex (#b3bd5a); empty for the text colour.",
-      "default": "#b3bd5a"
+      "default": ""
     },
     "typstColor": {
       "type": "string",

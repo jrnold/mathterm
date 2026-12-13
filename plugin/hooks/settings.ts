@@ -2,9 +2,10 @@
 // stored under `pluginConfigs.texel.options`. Pure: options in, settings out,
 // every value held to a range that cannot break the layout.
 //
-// Claude Code fills in the manifest's defaults before texel reads them (math
-// in #b3bd5a, say); the fallbacks here are for a value the person cleared or
-// made invalid, so an empty colour means "the text colour", by design.
+// Claude Code fills in the manifest's defaults before texel reads them (an
+// empty math colour, say); the fallbacks here are for a value the person
+// cleared or made invalid. An empty colour means "the text colour", by
+// design, and is what math and typst blocks default to.
 
 import type { PluginOptions } from 'claude-code'
 

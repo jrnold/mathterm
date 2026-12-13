@@ -239,17 +239,23 @@ test('a typst block is laid out at the transcript\'s width, up to typstMaxWidth'
   expect(compiles.map(argv => input(argv, 'max-columns'))).toEqual(['60', '36'])
 })
 
-test('math takes the math colour, typst blocks the text colour', { timeoutMs: 15000 }, async ($, on) => {
+test('by default, math and typst blocks take the text colour', { timeoutMs: 15000 }, async ($, on) => {
   const { compiles, show } = world(on)
   const drawing = await show($, 'so \\(x\\)\n\n```typst\nhi\n```')
-  expect(inkColour(images(await drawing.drawn())[0]!)).toBe('b3bd5a')
+  expect(inkColour(images(await drawing.drawn())[0]!)).toBe('e6e6e6')
   expect(input(compiles[0], 'foreground')).toBe('e6e6e6')
 })
 
-test('an empty math colour follows the text', { timeoutMs: 15000, options: { mathColor: '' } }, async ($, on) => {
+test('by default, math follows a light theme\'s text colour too', { timeoutMs: 15000 }, async ($, on) => {
+  const { show } = world(on, { theme: { value: 'light' } })
+  const drawing = await show($, 'so \\(x\\)')
+  expect(inkColour(images(await drawing.drawn())[0]!)).toBe('1f1f1f')
+})
+
+test('a math colour set is the math colour, in either theme', { timeoutMs: 15000, options: { mathColor: '#b3bd5a' } }, async ($, on) => {
   const { show } = world(on)
   const drawing = await show($, 'so \\(x\\)')
-  expect(inkColour(images(await drawing.drawn())[0]!)).toBe('e6e6e6')
+  expect(inkColour(images(await drawing.drawn())[0]!)).toBe('b3bd5a')
 })
 
 test('an inline formula TeX rejects shows its source and why', { timeoutMs: 15000 }, async ($, on) => {
