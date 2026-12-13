@@ -15,16 +15,22 @@ import { Resvg } from '@resvg/resvg-js'
 
 import { DEFAULT_FIT, fitInline } from '../plugin/hooks/layout/fit.ts'
 import { FONTS, gridFor, TYPST_PX_PER_COLUMN, type Ink } from '../plugin/hooks/geometry.ts'
+import { EXTRA_PATH, toolsCommand, toolsFrom } from '../plugin/hooks/host.ts'
+import { parse } from '../plugin/hooks/markdown/parse.ts'
 import { hash } from '../plugin/hooks/render/hash.ts'
 import { Limiter } from '../plugin/hooks/render/typst/limit.ts'
+import { withHtmlColors } from '../plugin/hooks/render/color.ts'
 import { createMathBackend, MathCache } from '../plugin/hooks/render/mathjax/backend.ts'
 import { accented } from '../plugin/hooks/render/mathjax/accents.ts'
 import { CORPUS } from '../plugin/hooks/render/mathjax/corpus.ts'
 import { drawingOf } from '../plugin/hooks/render/mathjax/drawing.ts'
 import { rasterize } from '../plugin/hooks/render/mathjax/raster.ts'
 import { createTex, stylesheet, type SvgNode } from '../plugin/hooks/render/mathjax/vendor/mathjax-entry.js'
-import { pngSize } from '../plugin/hooks/render/png.ts'
+import { decodePng, pngSize } from '../plugin/hooks/render/png.ts'
 import { isFailure } from '../plugin/hooks/render/result.ts'
+import { createTexBackend, TexCache } from '../plugin/hooks/render/tex/backend.ts'
+import { TEX_PACKAGES } from '../plugin/hooks/render/tex/document.ts'
+import { createUtfBackend, unicodeMessage } from '../plugin/hooks/render/unicode.ts'
 import { readSettings } from '../plugin/hooks/settings.ts'
 import { createTypstBackend, TypstCache } from '../plugin/hooks/render/typst/backend.ts'
 import { cliCompiler } from '../plugin/hooks/render/typst/cli.ts'
@@ -87,22 +93,79 @@ for (const source of CORPUS) {
     const viewBox = `${minX} ${minY} ${pw / k} ${ph / k}`
     const root = { ...svg, attrs: { ...svg.attrs, viewBox, width: String(pw), height: String(ph), color: '#000', style: '' } }
     const markup = serialize(root).replace(/^(<svg[^>]*>)/, `$1<style>${css}</style>`)
-    const reference = new Resvg(markup, { fitTo: { mode: 'original' } }).render()
+    const reference = new Resvg(markup, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } }).render()
+    const { width: refWidth, height: refHeight, pixels: refPixels } = reference
     let [worst, total, differing] = [0, 0, 0]
-    for (let y = 0; y < reference.height; y++)
-      for (let x = 0; x < reference.width; x++) {
+    for (let y = 0; y < refHeight; y++)
+      for (let x = 0; x < refWidth; x++) {
         const mine = ours.rgba[((y + ours.origin.y) * ours.width + x + ours.origin.x) * 4 + 3]!
-        const theirs = reference.pixels[(y * reference.width + x) * 4 + 3]!
+        const theirs = refPixels[(y * refWidth + x) * 4 + 3]!
         const d = Math.abs(mine - theirs)
         worst = Math.max(worst, d)
         total += d
         if (d > 64) differing++
       }
-    const mean = total / (reference.width * reference.height)
-    const agrees = mean < 6 && differing / (reference.width * reference.height) < 0.002
+    const mean = total / (refWidth * refHeight)
+    const agrees = mean < 6 && differing / (refWidth * refHeight) < 0.002
     if (!agrees) failures++
-    console.log(`${agrees ? 'ok  ' : 'FAIL'} ${name} mean |Δα| ${mean.toFixed(2)}, worst ${worst}, ${differing} of ${reference.width * reference.height} px off by >64`)
+    console.log(`${agrees ? 'ok  ' : 'FAIL'} ${name} mean |Δα| ${mean.toFixed(2)}, worst ${worst}, ${differing} of ${refWidth * refHeight} px off by >64`)
   }
+}
+
+// Per-term colour (\color, \textcolor, HTML model) against resvg in RGBA.
+const texColored = createTex(accented(withHtmlColors('\\definecolor{ct-blue}{HTML}{0072B2}')))
+const defaultInk: readonly [number, number, number] = [0xb3, 0xbd, 0x5a]
+for (const source of [
+  '\\textcolor{red}{a} + b',
+  '\\color[HTML]{0072B2} x^2 + \\textcolor[HTML]{D55E00}{y^2}',
+  '\\color{ct-blue} \\alpha + \\beta',
+]) {
+  const pxPerEm = 40
+  const svg = texColored.convert(accented(withHtmlColors(source)), true) as SvgNode
+  const drawing = drawingOf(svg)
+  const ours = isFailure(drawing) ? drawing : rasterize(drawing, pxPerEm, defaultInk)
+  const name = `color vs resvg ${pxPerEm}px ${source}`.slice(0, 42).padEnd(42)
+  if (isFailure(ours)) {
+    failures++
+    console.log(`FAIL ${name} ${ours.error}`)
+    continue
+  }
+  const [minX = 0, minY = 0, w = 0, h = 0] = svg.attrs.viewBox!.split(/\s+/).map(Number)
+  const k = pxPerEm / 1000
+  const [pw, ph] = [Math.ceil(w * k), Math.ceil(h * k)]
+  const viewBox = `${minX} ${minY} ${pw / k} ${ph / k}`
+  const root = { ...svg, attrs: { ...svg.attrs, viewBox, width: String(pw), height: String(ph), color: '#b3bd5a', style: '' } }
+  const markup = serialize(root).replace(/^(<svg[^>]*>)/, `$1<style>${css}</style>`)
+  const reference = new Resvg(markup, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } }).render()
+  const { width: refWidth, height: refHeight, pixels: refPixels } = reference
+  let [worst, total, differing, opaque, worstRgb, badColor] = [0, 0, 0, 0, 0, 0]
+  for (let y = 0; y < refHeight; y++)
+    for (let x = 0; x < refWidth; x++) {
+      const mAt = ((y + ours.origin.y) * ours.width + x + ours.origin.x) * 4
+      const tAt = (y * refWidth + x) * 4
+      const mineA = ours.rgba[mAt + 3]!
+      const theirsA = refPixels[tAt + 3]!
+      const d = Math.abs(mineA - theirsA)
+      worst = Math.max(worst, d)
+      total += d
+      if (d > 64) differing++
+      if (mineA >= 200 && theirsA >= 200) {
+        opaque++
+        // resvg's pixels buffer is premultiplied RGBA; ours is straight RGBA.
+        const unpremultiply = (c: number) => Math.round((refPixels[tAt + c]! * 255) / theirsA)
+        const dc = Math.max(
+          Math.abs(ours.rgba[mAt]! - unpremultiply(0)),
+          Math.abs(ours.rgba[mAt + 1]! - unpremultiply(1)),
+          Math.abs(ours.rgba[mAt + 2]! - unpremultiply(2)),
+        )
+        worstRgb = Math.max(worstRgb, dc)
+        if (dc > 4) badColor++
+      }
+    }
+  const mean = total / (refWidth * refHeight)
+  const agrees = mean < 6 && differing / (refWidth * refHeight) < 0.002 && opaque > 0 && badColor === 0
+  if (!agrees) failures++
+  console.log(`${agrees ? 'ok  ' : 'FAIL'} ${name} mean |Δα| ${mean.toFixed(2)}, worstRGB ${worstRgb}, ${badColor}/${opaque} px >4`)
 }
 
 // The manifest's defaults, which Claude Code fills in, read as the code's own
@@ -199,5 +262,58 @@ if (!version) {
   check('typst syntax error is reported', await typst.render({ typst: '#let x = (', maxColumns: 40 }), true)
 }
 
-console.log(failures ? `\n${failures} failed` : '\nboth backends work')
+// Probe host tools for LaTeX fallback and Unicode math.
+const toolsCmd = toolsCommand(TEX_PACKAGES)
+const toolsOut = spawnSync(toolsCmd[0]!, toolsCmd.slice(1), { encoding: 'utf8' })
+const tools = toolsFrom(toolsOut.stdout)
+
+// LaTeX fallback (latex + dvipng).
+if (!tools.tex) {
+  console.log('skip latex fallback: latex or dvipng not found')
+} else {
+  const texBackend = createTexBackend({
+    run: async (argv, stdin, env) => {
+      const result = spawnSync(argv[0]!, argv.slice(1), { input: stdin, encoding: 'utf8', env: { ...process.env, ...env } })
+      return { exitCode: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
+    },
+    readBase64: async path => readFileSync(path).toString('base64'),
+    cache: new TexCache(),
+    cacheDir: mkdtempSync(join(tmpdir(), 'texel-tex-smoke-')),
+    grid,
+    document: { packages: tools.tex.packages, definitions: ['\\newcommand{\\Expect}{\\mathbb{E}}'], color: 'b3bd5a' },
+  })
+  const macroResult = await texBackend.render('\\Expect[X^2] = \\int_0^1 x^2 \\, dx', 80)
+  const macroOk =
+    !isFailure(macroResult) &&
+    'png' in macroResult.picture &&
+    decodePng(Uint8Array.from(Buffer.from(macroResult.picture.png, 'base64'))).rgba.some((_, i, arr) => i % 4 === 3 && arr[i]! > 0)
+  check('latex fallback custom macro', macroOk ? macroResult : isFailure(macroResult) ? macroResult : { error: 'empty png' })
+  if (tools.tex.packages.includes('physics')) {
+    check('latex fallback physics', await texBackend.render('\\dv{f}{x} + \\bra{\\psi}\\ket{\\phi}', 80))
+  }
+  if (tools.tex.packages.includes('siunitx')) {
+    check('latex fallback siunitx', await texBackend.render('g = \\SI{9.81}{m/s^2}', 80))
+  }
+  check('latex fallback undefined command', await texBackend.render('\\definitelyundefinedcmd{x}', 80), true)
+  const refused = await texBackend.render('\\input{/etc/passwd}', 80)
+  check('latex fallback refuses unsafe command', isFailure(refused) && refused.skipped ? refused : { ok: true }, true)
+}
+
+// Unicode math (utftex).
+if (!tools.utftex) {
+  console.log('skip unicode math: utftex not found')
+} else {
+  const utf = createUtfBackend(async input => {
+    const result = spawnSync('/bin/sh', ['-c', `PATH="$PATH:${EXTRA_PATH}"; exec utftex`], { input, encoding: 'utf8' })
+    return { exitCode: result.status ?? 1, stdout: result.stdout ?? '' }
+  })
+  const inlineUtf = await utf.render('x^2 + \\alpha')
+  check('utftex inline formula', inlineUtf && !inlineUtf.includes('\n') && (inlineUtf.includes('²') || inlineUtf.includes('α')) ? { drawing: inlineUtf } : { error: `unexpected: ${inlineUtf}` })
+  const fracUtf = await utf.render('\\frac{a}{b}')
+  check('utftex display fraction', fracUtf && fracUtf.includes('\n') && fracUtf.includes('a') && fracUtf.includes('b') ? { drawing: fracUtf } : { error: `unexpected: ${fracUtf}` })
+  const msg = unicodeMessage(parse('Let $x^2 + \\alpha$ be.\n\n$$\\frac{a}{b}$$'), utf)
+  check('utftex message rewrite', msg && msg.includes('```text\n') && msg.includes(inlineUtf!) ? { length: msg.length } : { error: `unexpected: ${msg}` })
+}
+
+console.log(failures ? `\n${failures} failed` : '\nall backends work')
 process.exit(failures ? 1 : 0)

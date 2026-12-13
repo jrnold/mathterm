@@ -7,28 +7,53 @@
 import type { Segment } from '../markdown/parse'
 import type { BlockRenderer } from './renderer'
 import { isFailure, type RenderFailure } from './result'
+import { Limiter } from './typst/limit'
 
-/** A formula as Unicode lines, or undefined where utftex cannot set it. */
-export type Utf = (tex: string) => Promise<string | undefined>
+/** What utftex settled to for a formula: its Unicode lines, or undefined where it could not set it. */
+export type UtfSettled = { drawing: string | undefined }
+
+/** utftex in a process of its own: what has already settled, if anything, or a bounded run. */
+export type UtfBackend = {
+  ready(tex: string): UtfSettled | undefined
+  render(tex: string): Promise<string | undefined>
+}
 
 /** A failure with the formula drawn in Unicode, to show in its source's place. */
 export type DrawnFailure = RenderFailure & { drawing?: string }
 
-/** Every formula set once: utftex's answer, or its refusal, kept by source. */
-export function cachedUtf(run: (tex: string) => Promise<{ exitCode: number; stdout: string }>, limit = 2000): Utf {
-  const known = new Map<string, Promise<string | undefined>>()
-  return tex => {
-    let answer = known.get(tex)
-    if (!answer) {
-      answer = run(tex).then(
-        ({ exitCode, stdout }) => (exitCode === 0 ? drawingOf(stdout) : undefined),
-        () => undefined,
-      )
-      // Oldest first out, so a long session's cache stays bounded.
-      if (known.size >= limit) known.delete(known.keys().next().value!)
-      known.set(tex, answer)
-    }
-    return answer
+/** Every formula set once behind a concurrency bound, kept by source. */
+export function createUtfBackend(
+  run: (tex: string) => Promise<{ exitCode: number; stdout: string }>,
+  { limit = 2000, concurrency = 4 }: { limit?: number; concurrency?: number } = {},
+): UtfBackend {
+  const settled = new Map<string, UtfSettled>()
+  const running = new Map<string, Promise<string | undefined>>()
+  const slots = new Limiter(concurrency)
+  return {
+    ready: tex => settled.get(tex),
+    render(tex) {
+      const hit = settled.get(tex)
+      if (hit) return Promise.resolve(hit.drawing)
+      const inFlight = running.get(tex)
+      if (inFlight) return inFlight
+      const work = slots
+        .run(() => run(tex))
+        .then(
+          ({ exitCode, stdout }) => (exitCode === 0 ? drawingOf(stdout) : undefined),
+          () => undefined,
+        )
+        .then(drawing => {
+          running.delete(tex)
+          if (settled.size >= limit) {
+            const oldest = settled.keys().next().value
+            if (oldest !== undefined) settled.delete(oldest)
+          }
+          settled.set(tex, { drawing })
+          return drawing
+        })
+      running.set(tex, work)
+      return work
+    },
   }
 }
 
@@ -51,58 +76,72 @@ export const fenced = (drawing: string) => `\`\`\`text\n${drawing}\n\`\`\``
 const inlineText = (line: string) => line.replace(/([\\`*_[\]])/g, '\\$1')
 
 /**
- * The message `segments` came from, its math written in Unicode: each display
- * formula a fenced drawing, each inline one its single line (a formula
- * utftex draws over several lines, or cannot set, is left as written).
- * Undefined when utftex set nothing, so the message is the engine's as it was.
+ * The message `segments` came from, its math written in Unicode where settled:
+ * each display formula a fenced drawing, each inline one its single line (a
+ * formula utftex draws over several lines, or cannot set, is left as written).
+ * Unsettled formulas start rendering in the background and call `redraw` once
+ * all pending formulas settle; returns undefined when nothing changed yet.
  */
-export async function unicodeMessage(segments: Segment[], utf: Utf): Promise<string | undefined> {
+export function unicodeMessage(segments: Segment[], utf: UtfBackend, redraw?: () => void): string | undefined {
   let changed = false
-  const parts = await Promise.all(
-    segments.map(async segment => {
-      if (segment.kind === 'markdown') return segment.text
-      if (segment.kind === 'block') {
-        if (segment.renderer !== 'math') return segment.source
-        const drawing = await utf(segment.body)
-        if (!drawing) return segment.source
-        changed = true
-        return fenced(drawing)
+  const pending: Promise<string | undefined>[] = []
+  const parts = segments.map(segment => {
+    if (segment.kind === 'markdown') return segment.text
+    if (segment.kind === 'block') {
+      if (segment.renderer !== 'math') return segment.source
+      const hit = utf.ready(segment.body)
+      if (!hit) {
+        pending.push(utf.render(segment.body))
+        return segment.source
       }
-      // Each formula's source replaced in turn, past the last replacement, so an
-      // earlier formula's output is never matched for a later one's source.
-      const atoms = segment.lines.flatMap(line => line.atoms).filter(atom => atom.kind === 'math')
-      const drawings = await Promise.all(atoms.map(atom => utf(atom.tex)))
-      let text = segment.source
-      let from = 0
-      atoms.forEach((atom, i) => {
-        const drawing = drawings[i]
-        const at = text.indexOf(atom.source, from)
-        if (at < 0) return
-        if (!drawing || drawing.includes('\n')) {
-          from = at + atom.source.length
-          return
-        }
-        const line = inlineText(drawing.trim())
-        text = text.slice(0, at) + line + text.slice(at + atom.source.length)
-        from = at + line.length
-        changed = true
-      })
-      return text
-    }),
-  )
+      if (!hit.drawing) return segment.source
+      changed = true
+      return fenced(hit.drawing)
+    }
+    // Each formula's source replaced in turn, past the last replacement, so an
+    // earlier formula's output is never matched for a later one's source.
+    const atoms = segment.lines.flatMap(line => line.atoms).filter(atom => atom.kind === 'math')
+    let text = segment.source
+    let from = 0
+    for (const atom of atoms) {
+      const at = text.indexOf(atom.source, from)
+      if (at < 0) continue
+      const hit = utf.ready(atom.tex)
+      if (!hit) {
+        pending.push(utf.render(atom.tex))
+        from = at + atom.source.length
+        continue
+      }
+      if (!hit.drawing || hit.drawing.includes('\n')) {
+        from = at + atom.source.length
+        continue
+      }
+      const line = inlineText(hit.drawing.trim())
+      text = text.slice(0, at) + line + text.slice(at + atom.source.length)
+      from = at + line.length
+      changed = true
+    }
+    return text
+  })
+  if (pending.length > 0 && redraw) void Promise.all(pending).then(redraw, redraw)
   return changed ? parts.join('\n\n') : undefined
 }
 
 /**
  * Display math whose render failed, drawn in Unicode where utftex can set it
  * within `maxColumns`: the failure keeps its reason, and carries the drawing
- * to show in the source's place.
+ * to show in the source's place. Never waits: an unsettled formula renders in
+ * the background and triggers `redraw` when done.
  */
-export function withUnicode(first: BlockRenderer, utf: Utf): BlockRenderer {
+export function withUnicode(first: BlockRenderer, utf: UtfBackend, redraw: () => void): BlockRenderer {
   return async (body, maxColumns, zoom) => {
     const drawn = await first(body, maxColumns, zoom)
     if (!drawn || !isFailure(drawn)) return drawn
-    const drawing = await utf(body)
-    return drawing && widthOf(drawing) <= maxColumns ? ({ ...drawn, drawing } satisfies DrawnFailure) : drawn
+    const hit = utf.ready(body)
+    if (!hit) {
+      void utf.render(body).then(redraw, redraw)
+      return drawn
+    }
+    return hit.drawing && widthOf(hit.drawing) <= maxColumns ? ({ ...drawn, drawing: hit.drawing } satisfies DrawnFailure) : drawn
   }
 }

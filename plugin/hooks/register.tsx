@@ -19,7 +19,7 @@ import { createMathBackend, MathCache } from './render/mathjax/backend'
 import type { BlockRenderer } from './render/renderer'
 import { createTexBackend, TexCache, withTex } from './render/tex/backend'
 import { unsafeDefinition } from './render/tex/safety'
-import { cachedUtf, unicodeMessage, withUnicode, type Utf } from './render/unicode'
+import { createUtfBackend, unicodeMessage, withUnicode, type UtfBackend } from './render/unicode'
 import type { TexelBlockView, TexelBlockViews } from '../types'
 import { createTypstBackend, TypstCache, typstBlocks, type Io } from './render/typst/backend'
 import { cliCompiler, type Run } from './render/typst/cli'
@@ -55,7 +55,7 @@ const mathCache = new MathCache()
 const typstCache = new TypstCache()
 const texCache = new TexCache()
 // utftex's drawings, kept for the load.
-let utf: Utf | undefined
+let utf: UtfBackend | undefined
 // Typst processes at once, across every draw: a reply full of blocks queues rather than floods.
 const typstSlots = new Limiter(4)
 
@@ -117,9 +117,9 @@ function hostOf($: EngineInterface, settings: Settings) {
 }
 
 // utftex, where it is installed and the person has not turned it off.
-function utfOf($: EngineInterface, known: Host, settings: Settings): Utf | undefined {
+function utfOf($: EngineInterface, known: Host, settings: Settings): UtfBackend | undefined {
   if (!settings.unicode || !known.tools.utftex) return undefined
-  utf ??= cachedUtf(tex =>
+  utf ??= createUtfBackend(tex =>
     $.process.run(['/bin/sh', '-c', `PATH="$PATH:${EXTRA_PATH}"; exec utftex`], { stdin: tex, timeoutMs: 5_000 }),
   )
   return utf
@@ -230,7 +230,7 @@ async function draw($: EngineInterface, e: RenderInput<'AssistantMessage' | 'Use
   const math = createMathBackend(mathCache, { grid, color, inlineSize: settings.inlineSize, macros })
   const tex = texRenderer($, known, math.block, grid, color, personal, settings)
   const utfHere = utfOf($, known, settings)
-  const mathBlocks = utfHere ? withUnicode(tex, utfHere) : tex
+  const mathBlocks = utfHere ? withUnicode(tex, utfHere, () => $.ui.invalidate('ui.render')) : tex
   const typst = typstRenderer($, known, { grid, color: settings.typstColor ?? TEXT[current], scale: settings.typstScale }, settings)
   const columns = (e.viewport?.columns ?? 100) - GUTTER - (isPrompt ? 2 : 0)
   const views = segments.some(segment => segment.kind === 'block') ? await blockViews(segments, await read($, memberOf(blocks, e))) : undefined
@@ -249,7 +249,7 @@ async function asUnicode($: EngineInterface, e: RenderInput<'AssistantMessage', 
   const known = await hostOf($, settings)
   const here = utfOf($, known, settings)
   if (!here || !whyNoPictures(settings.images, known.machine)) return e
-  const text = await unicodeMessage(segments, here)
+  const text = unicodeMessage(segments, here, () => $.ui.invalidate('ui.render'))
   return text === undefined ? e : { ...e, props: { ...e.props, text } }
 }
 

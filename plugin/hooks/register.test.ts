@@ -16,7 +16,8 @@ function fakePng(width: number, height: number) {
 }
 
 /** Answers a command before the stub does, with a result or a refusal. */
-type Run = (argv: string[]) => { exitCode: number; stdout: string; stderr: string } | { deny: string } | undefined
+type RunResult = { exitCode: number; stdout: string; stderr: string } | { deny: string } | undefined
+type Run = (argv: string[], stdin?: string) => RunResult | Promise<RunResult>
 
 type Machine = { terminal?: string; tmux?: string; typst?: string }
 
@@ -58,8 +59,8 @@ function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme =
   on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: echo ? String((e.props as { text?: string }).text) : 'engine' }))
   on('config.list', () => ({ value: [{ key: 'theme', value: theme.value }] }) as never)
   on('process.run', async (_$, e) => {
-    const { argv } = e as { argv: string[] }
-    const answer = run?.(argv)
+    const { argv, init } = e as { argv: string[]; init?: { stdin?: string } }
+    const answer = await run?.(argv, init?.stdin)
     if (answer) return ('deny' in answer ? answer : { value: answer }) as never
     if (argv[0] === 'typst' && argv[1] === 'compile') compiles.push(argv)
     return { value: { exitCode: 0, stdout: stdout(argv), stderr: '' } } as never
@@ -460,4 +461,31 @@ test('/texel says what draws display math MathJax cannot, and whether Unicode is
   const { text } = await texel($)
   expect(text).toContain('display math MathJax cannot set: latex + dvipng, with amsmath, physics')
   expect(text).toContain('Unicode math: utftex, for formulas that fail')
+})
+
+test('utftex bounds concurrent runs in a plain terminal and renders all formulas once settled', { timeoutMs: 15000 }, async ($, on) => {
+  let inFlight = 0
+  let peak = 0
+  let calls = 0
+  const { show } = world(on, {
+    machine: PLAIN_TERMINAL,
+    echo: true,
+    run: async (argv, stdin) => {
+      if (argv[3] === 'texel-tools') return ok('utftex\npwd:/p\n')
+      if (!argv[2]?.includes('exec utftex')) return undefined
+      calls++
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      await Promise.resolve()
+      await Promise.resolve()
+      inFlight--
+      return ok(`${(stdin ?? '').replaceAll('_', '')}\n`)
+    },
+  })
+  const text = Array.from({ length: 10 }, (_, i) => `$x_${i + 1}$`).join(' ')
+  const drawing = await show($, text)
+  expect(peak).toBeLessThanOrEqual(4)
+  expect(calls).toBe(10)
+  const rendered = (await drawing.find({ type: 'Text' }))?.text
+  for (let i = 1; i <= 10; i++) expect(rendered).toContain(`x${i}`)
 })
