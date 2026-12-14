@@ -6,7 +6,7 @@
 
 import { atom, memberOf, read, update, type EngineInterface, type Register, type RenderInput } from 'claude-code'
 
-import { cacheDir, EXTRA_PATH, pruneCommand, themeFrom, toolsCommand, toolsFrom, typstFrom, whyNoPictures, type Machine, type Tools, type TypstStatus } from './host'
+import { cacheDir, EXTRA_PATH, followsSystem, pruneCommand, themeFrom, toolsCommand, toolsFrom, typstFrom, whyNoPictures, type Machine, type Tools, type TypstStatus } from './host'
 import { extractDefinitions, isInside, macroFiles } from './macros'
 import { gridFor, type Grid } from './geometry'
 import { GUTTER, PROMPT_BACKGROUND, TEXT, type Theme } from './look'
@@ -38,7 +38,7 @@ const MACROS = '.config/mathterm/macros.tex'
  * mathterm.typ's fingerprint, and the project's macro definitions with the files
  * they came from.
  */
-type Host = { machine: Machine; typst: TypstStatus; tools: Tools; systemIsDark: boolean; libraryHash: string; project: { definitions: string[]; files: string[] } }
+type Host = { machine: Machine; typst: TypstStatus; tools: Tools; libraryHash: string; project: { definitions: string[]; files: string[] } }
 
 let host: Promise<Host> | undefined
 // `/mathterm source`: every message shown as its source, for reading or copying.
@@ -101,7 +101,7 @@ async function projectMacros($: EngineInterface, folders: string[], names: strin
 }
 
 async function learnHost($: EngineInterface, settings: Settings): Promise<Host> {
-  const { home, os, typst, tools, appearance, libraryHash, ...env } = await allOf({
+  const { home, os, typst, tools, libraryHash, ...env } = await allOf({
     home: $.env.get('HOME'),
     XDG_CACHE_HOME: $.env.get('XDG_CACHE_HOME'),
     TERM: $.env.get('TERM'),
@@ -111,17 +111,15 @@ async function learnHost($: EngineInterface, settings: Settings): Promise<Host> 
     os: output($.process.run(['uname', '-s'])),
     typst: output($.process.run(['typst', '--version'])),
     tools: output($.process.run(toolsCommand(settings.texFallback ? settings.texPackages : []))),
-    appearance: output($.process.run(['defaults', 'read', '-g', 'AppleInterfaceStyle'])),
     libraryHash: $.fs.read(`${$.plugin.root}/${LIB}/mathterm.typ`).then(hash),
   })
   const machine: Machine = { home: home ?? '', os: os ?? '', env }
   await $.process.run(['mkdir', '-p', cacheDir(machine)])
   // Before any draw: pruning alongside one could remove a picture it just found.
   await $.process.run(pruneCommand(cacheDir(machine)))
-  // Off macOS there is no system appearance to ask; dark is the terminal norm.
   const found = toolsFrom(tools)
   const project = await projectMacros($, found.folders, settings.projectMacros)
-  return { machine, typst: typstFrom(typst), tools: found, systemIsDark: machine.os !== 'Darwin' || appearance === 'Dark', libraryHash, project }
+  return { machine, typst: typstFrom(typst), tools: found, libraryHash, project }
 }
 
 function hostOf($: EngineInterface, settings: Settings) {
@@ -156,12 +154,24 @@ function texRenderer($: EngineInterface, known: Host, first: BlockRenderer, grid
   return withTex(first, backend, () => $.ui.invalidate('ui.render'))
 }
 
-// Claude Code's theme, light or dark, as it is now: read on every draw, so
-// a change of theme is in the next one, and mathterm needs no hook on the
-// setting itself.
+// The system's appearance, asked as it is now. Draws at once share one ask.
+// Off macOS there is no system appearance to ask; dark is the terminal norm.
+let asking: Promise<boolean> | undefined
+function systemIsDark($: EngineInterface, machine: Machine): Promise<boolean> {
+  if (machine.os !== 'Darwin') return Promise.resolve(true)
+  asking ??= output($.process.run(['defaults', 'read', '-g', 'AppleInterfaceStyle']))
+    .then(appearance => appearance === 'Dark')
+    .finally(() => (asking = undefined))
+  return asking
+}
+
+// Claude Code's theme, light or dark, as it is now: read on every draw, with
+// the system's appearance where the theme follows it (`auto`), so a change of
+// either is in the next one, and mathterm needs no hook on the setting itself.
 async function themeOf($: EngineInterface, known: Host): Promise<Theme> {
   const rows = await $.config.list()
-  return themeFrom(rows.find(row => row.key === 'theme')?.value, known.systemIsDark)
+  const setting = rows.find(row => row.key === 'theme')?.value
+  return themeFrom(setting, followsSystem(setting) && (await systemIsDark($, known.machine)))
 }
 
 function files($: EngineInterface): Io {
