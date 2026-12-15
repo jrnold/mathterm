@@ -65,12 +65,16 @@ export function typstFrom(stdout: string | undefined): TypstStatus {
   return { version }
 }
 
-/** Claude Code's `theme` setting (`dark`, `light-ansi`, `auto`, ...); `auto` follows the system. */
-export function themeFrom(setting: unknown, systemIsDark: boolean): Theme {
+/** Whether Claude Code's `theme` setting (`dark`, `light-ansi`, `auto`, ...) follows the system's appearance: `auto`, or none set. */
+export function followsSystem(setting: unknown): boolean {
   const value = String(setting ?? '')
-  if (value.startsWith('light')) return 'light'
-  if (value.startsWith('dark')) return 'dark'
-  return systemIsDark ? 'dark' : 'light'
+  return !value.startsWith('light') && !value.startsWith('dark')
+}
+
+/** Claude Code's `theme` setting as light or dark; one that follows the system takes `systemIsDark`. */
+export function themeFrom(setting: unknown, systemIsDark: boolean): Theme {
+  if (followsSystem(setting)) return systemIsDark ? 'dark' : 'light'
+  return String(setting).startsWith('light') ? 'light' : 'dark'
 }
 
 /**

@@ -30,6 +30,8 @@ type World = {
   run?: Run
   machine?: Machine
   theme?: { value: string }
+  /** The system's appearance, as `defaults read -g AppleInterfaceStyle` prints it: `Dark`, or nothing when light. */
+  appearance?: { value: string }
   /** Files by path, read before any other answer: a project's macros, say. */
   files?: Record<string, string>
   /** A whole PNG, base64, for every picture read: what LaTeX's pictures are read as. */
@@ -47,12 +49,12 @@ type World = {
  * which mounts a message and lets work started in the background finish
  * before the test looks.
  */
-function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme = { value: 'dark' }, files = {}, picture, echo, links = {} }: World = {}) {
+function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme = { value: 'dark' }, appearance = { value: 'Dark' }, files = {}, picture, echo, links = {} }: World = {}) {
   const compiles: string[][] = []
   const reads: string[] = []
   const stdout = (argv: string[]) => {
     if (argv[0] === 'uname') return 'Darwin\n'
-    if (argv[0] === 'defaults') return 'Dark'
+    if (argv[0] === 'defaults') return appearance.value
     if (argv[1] === '--version') return machine.typst ?? ''
     return ''
   }
@@ -348,6 +350,14 @@ test('a new theme is read on the next draw, and math following the text takes it
   const { show } = world(on, { theme })
   expect(inkColour(images(await (await show($, 'so \\(x\\)')).drawn())[0]!)).toBe('e6e6e6')
   theme.value = 'light'
+  expect(inkColour(images(await (await show($, 'so \\(x\\)')).drawn())[0]!)).toBe('1f1f1f')
+})
+
+test('with the auto theme, a change of system appearance is read on the next draw', { timeoutMs: 15000, options: { mathColor: '' } }, async ($, on) => {
+  const appearance = { value: 'Dark' }
+  const { show } = world(on, { theme: { value: 'auto' }, appearance })
+  expect(inkColour(images(await (await show($, 'so \\(x\\)')).drawn())[0]!)).toBe('e6e6e6')
+  appearance.value = ''
   expect(inkColour(images(await (await show($, 'so \\(x\\)')).drawn())[0]!)).toBe('1f1f1f')
 })
 

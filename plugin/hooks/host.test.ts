@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { cacheDir, showsImages, themeFrom, toolsCommand, toolsFrom, typstFrom, whyNoPictures, type Machine } from './host'
+import { cacheDir, followsSystem, showsImages, themeFrom, toolsCommand, toolsFrom, typstFrom, whyNoPictures, type Machine } from './host'
 
 const mac: Machine = { home: '/Users/a', os: 'Darwin', env: {} }
 const linux: Machine = { home: '/home/a', os: 'Linux', env: {} }
@@ -41,6 +41,7 @@ describe('host', () => {
     expect(themeFrom('dark-ansi', false)).toBe('dark')
     expect(themeFrom('auto', false)).toBe('light')
     expect(themeFrom(undefined, true)).toBe('dark')
+    expect([followsSystem('auto'), followsSystem(undefined), followsSystem('light'), followsSystem('dark-daltonized')]).toEqual([true, true, false, false])
   })
 })
 
