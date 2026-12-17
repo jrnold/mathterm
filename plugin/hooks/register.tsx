@@ -309,11 +309,15 @@ export const register: Register = (on, options) => {
   })
 
   // Tell the model it may write math, and typst blocks where typst can draw them.
+  // An eval run (`claude plugin eval`) is headless, with no terminal to draw
+  // on, so the note it tests is asked for with EVAL_MATHTERM_NOTE=1.
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
-    if (!settings.promptNote || !e.surfaces.includes('terminal')) return composed
+    if (!settings.promptNote) return composed
+    const forEval = (await $.env.get('EVAL_MATHTERM_NOTE')) === '1'
+    if (!forEval && !e.surfaces.includes('terminal')) return composed
     const known = await hostOf($, settings)
-    if (whyNoPictures(settings.images, known.machine)) return composed
+    if (!forEval && whyNoPictures(settings.images, known.machine)) return composed
     const typst = 'version' in known.typst
     const note = noteText({ typst, packages: settings.typstPackages, theme: await themeOf($, known) })
     const section = { id: PROMPT_SECTION, text: note, scope: 'session' as const }
