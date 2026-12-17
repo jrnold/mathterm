@@ -1,5 +1,10 @@
 # mathterm
 
+[![version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjrnold%2Fmathterm%2Fmain%2Fplugin%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version)](plugin/.claude-plugin/plugin.json)
+[![License: MIT AND Apache-2.0](https://img.shields.io/badge/license-MIT%20AND%20Apache--2.0-blue.svg)](#license)
+
+**Status: active.** Maintained and changing.
+
 > **Based on texel.** mathterm began as a fork of
 > [arki05/texel](https://github.com/arki05/texel) by Julius Arkenberg, who
 > wrote its core: the MathJax renderer, the typst backend and the layout. It
@@ -14,6 +19,18 @@ Typeset math in Claude Code's terminal. mathterm is a Claude Code plugin that
 redraws Claude's replies, and your own prompts, with LaTeX math and typst
 blocks rendered as images, inline with the text around them. Inspired by
 [pi-math](https://github.com/Fadouse/pi-math).
+
+## Install
+
+```text
+/plugin marketplace add jrnold/mathterm
+/plugin install mathterm@mathterm
+```
+
+mathterm is active at once. From a shell: `claude plugin install mathterm --marketplace jrnold/mathterm`.
+
+If texel (`arki05/texel`) is also installed, disable it, so the two do not
+hook the same transcript.
 
 ![Claude explaining Maxwell's equations, the Gaussian integral, a matrix diagonalisation and Bayes' theorem, with the formulas, inline and on their own, and a commutative diagram typeset in the terminal](docs/screenshot.png)
 
@@ -84,20 +101,6 @@ blocks rendered as images, inline with the text around them. Inspired by
 
 `/mathterm` reports each: which LaTeX packages were found, whether utftex is in
 use, and which macro files were read.
-
-## Install
-
-In Claude Code:
-
-```
-/plugin install mathterm --marketplace jrnold/mathterm
-```
-
-Answer `y` to add the marketplace, then choose a scope. mathterm is active at once.
-From a shell: `claude plugin install mathterm --marketplace jrnold/mathterm`.
-
-If texel (`arki05/texel`) is also installed, disable it, so the two do not
-hook the same transcript.
 
 ## Use
 
