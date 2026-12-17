@@ -28,7 +28,7 @@ blocks rendered as images, inline with the text around them. Inspired by
   typst, as a figure (cetz diagrams, tables) or as prose laid out at the
   terminal's width, up to `typstMaxWidth`. A whole reply can be one:
 
-  ![A reply written as one typst block: headings, a diagram of mathterm's pipeline, a table and display math, typeset in the terminal](docs/screenshot-typst.png)
+  ![A reply written as one typst block announcing mathterm: headings, a diagram of its pipeline, a table and display math, typeset in the terminal](docs/screenshot-typst.png)
 - **Claude knows.** A short note in the system prompt tells Claude this
   terminal typesets LaTeX, and typst blocks where typst can draw them.
 
@@ -63,6 +63,8 @@ blocks rendered as images, inline with the text around them. Inspired by
   inline math on its line. In terminals that do show pictures, a formula
   that fails everywhere is shown as its Unicode drawing above the reason.
   utftex is run as a program, not bundled, so the plugin stays MIT.
+
+  ![The same kinds of math written in Unicode by utftex, in a terminal without pictures: inline formulas on their lines, and an integral, the quadratic formula, Bayes' theorem and a matrix drawn in text](docs/screenshot-unicode.png)
 - **Math in the text colour.** Math follows the theme's text colour by
   default, light or dark, as typst blocks do; texel draws it in
   `#b3bd5a`. Set `mathColor` for a colour of your own.
@@ -241,6 +243,12 @@ npm run check:vendor          # the same, failing if the committed bundle differ
 claude plugin validate .      # marketplace, manifest and hooks
 claude --plugin-dir plugin    # a session with this checkout's mathterm, reloaded on edit
 ```
+
+The README's screenshots are retaken with `scripts/screenshots.py` (macOS,
+Ghostty, Pillow). It opens each reply in `docs/screenshots/` as a resumed
+session in a Ghostty window of its own, drawn by the installed mathterm, and
+captures and crops it; the terminal running it needs Screen Recording
+permission.
 
 ## License
 
