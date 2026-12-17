@@ -1,6 +1,6 @@
 {
   "name": "mathterm",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Typesets LaTeX math and typst blocks inline in Claude Code's terminal, with a LaTeX fallback, Unicode math, per-term colour and project macros",
   "author": {
     "name": "Jeff Arnold",
