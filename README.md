@@ -240,9 +240,17 @@ npm run smoke                 # both backends for real: the drawing against resv
 npm run smoke -- --packages   # the same, with the typst blocks that import packages (typst downloads them)
 npm run build:vendor          # rebuild the bundled MathJax and fflate (the plugin's vendor folders)
 npm run check:vendor          # the same, failing if the committed bundle differs
+npm run eval                  # the eval suite (plugin/evals): what the note makes Claude write, with and without mathterm; costs a few dollars
 claude plugin validate .      # marketplace, manifest and hooks
 claude --plugin-dir plugin    # a session with this checkout's mathterm, reloaded on edit
 ```
+
+The eval suite (`claude plugin eval`) runs Claude headless, where there is no
+terminal to draw on, so mathterm leaves out its note there; each case sets
+`EVAL_MATHTERM_NOTE=1` to ask for it. The cases check the delimiters Claude
+uses, that it leaves math out where none is needed, and that its typst
+blocks set no page size, give lengths in em and use colours that show on the
+background. Arguments pass through: `npm run eval -- --runs 1 --case 'typst-*'`.
 
 The README's screenshots are retaken with `scripts/screenshots.py` (macOS,
 Ghostty, Pillow). It opens each reply in `docs/screenshots/` as a resumed

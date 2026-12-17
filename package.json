@@ -8,7 +8,8 @@
     "check:vendor": "tsx scripts/build-vendor.mts && git diff --exit-code -- plugin/hooks/render/mathjax/vendor plugin/hooks/render/vendor",
     "typecheck": "tsc -p plugin",
     "test": "claude plugin test plugin",
-    "smoke": "tsx scripts/smoke.mts"
+    "smoke": "tsx scripts/smoke.mts",
+    "eval": "claude plugin eval plugin --trust-plugin --no-publish"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",

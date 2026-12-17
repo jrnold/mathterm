@@ -19,7 +19,7 @@ function fakePng(width: number, height: number) {
 type RunResult = { exitCode: number; stdout: string; stderr: string } | { deny: string } | undefined
 type Run = (argv: string[], stdin?: string) => RunResult | Promise<RunResult>
 
-type Machine = { terminal?: string; tmux?: string; typst?: string }
+type Machine = { terminal?: string; tmux?: string; typst?: string; evalNote?: string }
 
 // Ghostty on a Mac with typst 0.15: a machine mathterm draws on, typst blocks included.
 const GHOSTTY: Machine = { terminal: 'ghostty', typst: 'typst 0.15.1 (test)' }
@@ -58,7 +58,7 @@ function world(on: On, { macros, png = [47, 51], run, machine = GHOSTTY, theme =
     if (argv[1] === '--version') return machine.typst ?? ''
     return ''
   }
-  const env = { HOME: '/Users/test', TERM: 'xterm-256color', TERM_PROGRAM: machine.terminal, TMUX: machine.tmux }
+  const env = { HOME: '/Users/test', TERM: 'xterm-256color', TERM_PROGRAM: machine.terminal, TMUX: machine.tmux, EVAL_MATHTERM_NOTE: machine.evalNote }
   mock.env(on, Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)))
   const clock = mock.clock(on)
   on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: echo ? String((e.props as { text?: string }).text) : 'engine' }))
@@ -359,6 +359,30 @@ test('with the auto theme, a change of system appearance is read on the next dra
   expect(inkColour(images(await (await show($, 'so \\(x\\)')).drawn())[0]!)).toBe('e6e6e6')
   appearance.value = ''
   expect(inkColour(images(await (await show($, 'so \\(x\\)')).drawn())[0]!)).toBe('1f1f1f')
+})
+
+// The system prompt as `claude -p` composes it: for no terminal.
+const headless = ($: Engine) =>
+  $.prompt.compose({ model: 'claude', promptModel: 'claude', surfaces: [], tools: [], outputStyle: null, traits: [] })
+
+test('headless, the model is told nothing, unless an eval run asks for the note', { timeoutMs: 15000 }, async ($, on) => {
+  world(on, { machine: { typst: GHOSTTY.typst } })
+  on('prompt.compose', () => ({ sections: [] }) as never)
+  expect((await headless($)).sections.find(section => section.id === 'mathterm:math')).toBeUndefined()
+})
+
+test('an eval run gets the note with no terminal to draw on', { timeoutMs: 15000 }, async ($, on) => {
+  world(on, { machine: { typst: GHOSTTY.typst, evalNote: '1' } })
+  on('prompt.compose', () => ({ sections: [] }) as never)
+  const note = (await headless($)).sections.find(section => section.id === 'mathterm:math')
+  expect(note?.text).toContain('\\( ... \\)')
+  expect(note?.text).toContain('```typst')
+})
+
+test('an eval run with the note turned off is told nothing', { timeoutMs: 15000, options: { promptNote: false } }, async ($, on) => {
+  world(on, { machine: { evalNote: '1' } })
+  on('prompt.compose', () => ({ sections: [] }) as never)
+  expect((await headless($)).sections.find(section => section.id === 'mathterm:math')).toBeUndefined()
 })
 
 test('with typst, the model is told about typst blocks too', { timeoutMs: 15000 }, async ($, on) => {
